@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣立體地圖｜擴散範圍</title>
+<link rel="stylesheet" href="vendor/mapbox-gl.css">
+<style>
+:root{--bg:#0e1b24;--card:rgba(14,27,36,.92);--fg:#e8eff2;--mut:#9fb3bd;--line:#2a3a42;--acc:#3dcec4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#map{position:absolute;inset:0}
+.top{position:absolute;z-index:5;top:12px;left:12px;right:56px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.top>*{pointer-events:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.card b{font-size:15px}
+.card span,.card p{display:block;color:var(--mut);font-size:12px;margin:0}
+.card p{margin-top:4px;max-width:560px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{font:inherit;border:1px solid #2c4654;background:#122833;color:#e7f2f6;border-radius:8px;padding:4px 10px;cursor:pointer}
+button.on{background:var(--acc);color:#0e1b24;border-color:var(--acc)}
+.legend{position:absolute;z-index:5;left:12px;bottom:72px}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dock{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:12px}
+.dock b{min-width:76px}
+.dock input[type=range]{flex:1}
+.play{width:34px;height:34px;border-radius:50%;padding:0}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top">
+<div class="card"><b>台灣立體地圖與擴散範圍</b><span>2026-12-17 · Mapbox 地形 · 示意</span><p id="note">線已隱藏。有有效風向時，顏色往下風稍微拉開並變淡；沒有有效風向時只在站點附近散開。濃度越高顏色越深。可旋轉、可傾斜。這不是 HYSPLIT。</p></div>
+<div class="card row">
+<button type="button" class="on" data-metric="pm">PM2.5</button>
+<button type="button" data-metric="pm10">PM10</button>
+<button type="button" data-metric="nox">NOx</button>
+<button type="button" data-metric="voc">VOC</button>
+<button type="button" data-metric="so2">SO2</button>
+</div>
+<div class="card row">
+<button type="button" data-dots>隱藏點位</button>
+<button type="button" class="on" data-lines>顯示線</button>
+<button type="button" data-blend>漸漸變色</button>
+</div>
+<div class="card row">
+<button type="button" data-fit="tw">全台</button>
+<button type="button" class="on" data-fit="khh">高雄</button>
+<button type="button" data-fit="kel">基隆</button>
+<button type="button" data-fit="tpe">新北</button>
+<button type="button" data-fit="hsz">新竹</button>
+</div>
+<div class="card row"><a href="air-quality-ui-demo.html#aqi">回原本的空氣品質地圖</a></div>
+</div>
+<div class="legend card" id="legend"></div>
+<div class="dock card">
+<button type="button" class="play" id="play" aria-label="播放">▶</button>
+<b id="clock">13:00</b>
+<input id="hour" type="range" min="0" max="23" step="1" value="13" aria-label="時間">
+</div>
+<script src="vendor/mapbox-gl.js"></script>
+<script src="map-data.js"></script>
+<script src="設定/mapbox.js"></script>
+<script>
+(function(){
+var FITS={
+tw:{center:[120.95,23.72],zoom:7.15,pitch:62,bearing:-18},
+khh:{center:[120.31,22.58],zoom:12.35,pitch:52,bearing:-28},
+kel:{center:[121.75,25.145],zoom:13.1,pitch:54,bearing:18},
+tpe:{center:[121.395,25.157],zoom:13.2,pitch:54,bearing:-12},
+hsz:{center:[121.1935,24.8012],zoom:14.1,pitch:52,bearing:8}
+};
+var AQ=[
+{id:'pm',label:'PM2.5',unit:'µg/m³',key:'pm',bands:[[15.4,'良好','#3ddc84'],[35.4,'普通','#f6d365'],[54.4,'敏感族群','#f6ad55'],[150.4,'不健康','#f07167'],[1e9,'非常不健康','#c084fc']],depth:[[0,'#e7f6ec'],[15.4,'#5aaa74'],[35.4,'#c4921a'],[54.4,'#a85a16'],[150.4,'#7a241e'],[220,'#3d102e']]},
+{id:'pm10',label:'PM10',unit:'µg/m³',key:'pm10',bands:[[54,'良好','#3ddc84'],[125,'普通','#f6d365'],[254,'敏感族群','#f6ad55'],[1e9,'不健康','#f07167']],depth:[[0,'#e7f6ec'],[54,'#5aaa74'],[125,'#c4921a'],[254,'#a85a16'],[360,'#6e1e1a']]},
+{id:'nox',label:'NOx',unit:'未標示',key:'nox',bands:[[2,'低','#3ddc84'],[5,'普通','#f6d365'],[50,'偏高','#f6ad55'],[1e9,'異常','#f07167']],depth:[[0,'#e7f6ec'],[2,'#5aaa74'],[5,'#c4921a'],[50,'#a85a16'],[120,'#6e1e1a']]},
+{id:'voc',label:'VOC',unit:'ppb',key:'voc',bands:[[800,'低','#3ddc84'],[1500,'普通','#f6d365'],[3000,'偏高','#f6ad55'],[1e9,'高','#f07167']],depth:[[0,'#e7f6ec'],[800,'#5aaa74'],[1500,'#c4921a'],[3000,'#a85a16'],[4500,'#6e1e1a']]},
+{id:'so2',label:'SO2',unit:'ppb',key:'so2',bands:[[35,'低','#3ddc84'],[75,'普通','#f6d365'],[150,'偏高','#f6ad55'],[1e9,'高','#f07167']],depth:[[0,'#e7f6ec'],[35,'#5aaa74'],[75,'#c4921a'],[150,'#a85a16'],[240,'#6e1e1a']]}
+];
+var REACH_M=1200,MAX_REACH=2200,CELL_M=24,metric='pm',hour=13,hideDots=false,hideLines=true,blendField=false,playOn=false,playTimer=null;
+var map,markers=[],groups=[],ready=false;
+function $(s){return document.querySelector(s)}
+function aqSpec(){var i;for(i=0;i<AQ.length;i++)if(AQ[i].id===metric)return AQ[i];return AQ[0]}
+function hourVal(arr,h){return arr&&arr[h]!=null?arr[h]:null}
+function windOf(s){if(!s.nw[hour]||s.u[hour]==null||s.v[hour]==null)return null;var u=s.u[hour],v=s.v[hour],spd=Math.sqrt(u*u+v*v);if(spd<0.3)return null;return {u:u,v:v,spd:spd}}
+function shapeOf(s){var w=windOf(s),extra;if(!w)return {down:REACH_M,up:REACH_M,cross:REACH_M,u:0,v:1,spd:0,wind:false};extra=Math.min(900,220+w.spd*110);return {down:Math.min(MAX_REACH,REACH_M+extra),up:REACH_M*0.58,cross:REACH_M*0.78,u:w.u,v:w.v,spd:w.spd,wind:true}}
+function bandOf(spec,v){var i;if(v==null)return {name:'無資料',color:'#8aa0ab'};for(i=0;i<spec.bands.length;i++)if(v<=spec.bands[i][0])return {name:spec.bands[i][1],color:spec.bands[i][2]};return {name:spec.bands[spec.bands.length-1][1],color:spec.bands[spec.bands.length-1][2]}}
+function hexRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function depthRgb(spec,v){var stops=spec.depth,i,t,a,b;if(v==null||!(v>0))return hexRgb(stops[0][1]);if(v>=stops[stops.length-1][0])return hexRgb(stops[stops.length-1][1]);for(i=1;i<stops.length;i++){if(v<=stops[i][0]){t=(v-stops[i-1][0])/(stops[i][0]-stops[i-1][0]||1);a=hexRgb(stops[i-1][1]);b=hexRgb(stops[i][1]);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}}return hexRgb(stops[stops.length-1][1])}
+function depthHex(spec,v){var c=depthRgb(spec,v);return 'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')'}
+function distM(a,b){var dy=(a.lat-b.lat)*111320,dx=(a.lon-b.lon)*111320*Math.cos(((a.lat+b.lat)/2)*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)}
+function rangeNote(){return hideLines?'線已隱藏。有有效風向時，顏色往下風稍微拉開並變淡；沒有有效風向時只在站點附近散開。濃度越高顏色越深。可旋轉、可傾斜。':'有有效風向時，顏色往下風稍微拉開並變淡；沒有有效風向時只在站點附近散開。濃度越高顏色越深。可旋轉、可傾斜。'}
+function paintLegend(){var spec=aqSpec(),html='<div class="lg">濃度越高越深 · 擴散鋪在地形上</div>';spec.bands.forEach(function(b,i){var col=spec.depth[Math.min(i+1,spec.depth.length-1)][1];html+='<div class="lg"><i class="sw" style="background:'+col+'"></i>'+b[1]+(b[0]<1e8?' ≤'+b[0]:'')+'</div>'});html+='<div class="lg">鏡頭可拖曳旋轉，右鍵或 Ctrl 拖曳可傾斜。</div>';$('#legend').innerHTML=html}
+function contourSegs(idx,v0,v1,v2,v3,lv,x,y){function cut(a,b){var d=b-a;return Math.abs(d)<1e-6?0.5:(lv-a)/d}var top=[(x+cut(v0,v1)),y],right=[(x+1),(y+cut(v1,v2))],bot=[(x+cut(v3,v2)),(y+1)],left=[x,(y+cut(v0,v3))],mid=(v0+v1+v2+v3)/4,seg=[];function add(a,b){seg.push(a[0],a[1],b[0],b[1])}if(idx===1||idx===14)add(left,top);else if(idx===2||idx===13)add(top,right);else if(idx===3||idx===12)add(left,right);else if(idx===4||idx===11)add(right,bot);else if(idx===6||idx===9)add(top,bot);else if(idx===7||idx===8)add(left,bot);else if(idx===5){if(mid>=lv){add(left,bot);add(top,right)}else{add(left,top);add(right,bot)}}else if(idx===10){if(mid>=lv){add(left,top);add(right,bot)}else{add(left,bot);add(top,right)}}return seg}
+function drawContours(ctx,conc,sw,sh,levels){var x,y,i,v0,v1,v2,v3,idx,pts,p,li,lv;ctx.lineWidth=1;ctx.strokeStyle='rgba(12,28,36,0.72)';ctx.lineJoin='round';for(li=0;li<levels.length;li++){lv=levels[li];ctx.beginPath();for(y=0;y<sh-1;y++){for(x=0;x<sw-1;x++){i=y*sw+x;v0=conc[i];v1=conc[i+1];v2=conc[i+sw+1];v3=conc[i+sw];if(v0<0||v1<0||v2<0||v3<0)continue;idx=(v0>=lv?1:0)|(v1>=lv?2:0)|(v2>=lv?4:0)|(v3>=lv?8:0);if(!idx||idx===15)continue;pts=contourSegs(idx,v0,v1,v2,v3,lv,x,y);for(p=0;p<pts.length;p+=4){ctx.moveTo(pts[p],pts[p+1]);ctx.lineTo(pts[p+2],pts[p+3])}}}ctx.stroke()}}
+function makeGroups(){var bag={},out=[],i,s;for(i=0;i<MAP1217.stations.length;i++){s=MAP1217.stations[i];if(!bag[s.county])bag[s.county]=[];bag[s.county].push(s)}for(i in bag)if(bag.hasOwnProperty(i))out.push(bag[i]);return out}
+function groupBox(g){var minLat=90,maxLat=-90,minLon=180,maxLon=-180,i,padLat,padLon,mid;for(i=0;i<g.length;i++){if(g[i].lat<minLat)minLat=g[i].lat;if(g[i].lat>maxLat)maxLat=g[i].lat;if(g[i].lon<minLon)minLon=g[i].lon;if(g[i].lon>maxLon)maxLon=g[i].lon}mid=(minLat+maxLat)/2;padLat=(MAX_REACH+CELL_M*2)/111320;padLon=(MAX_REACH+CELL_M*2)/(111320*Math.cos(mid*Math.PI/180));return {west:minLon-padLon,east:maxLon+padLon,south:minLat-padLat,north:maxLat+padLat}}
+function firstSymbol(){var layers=map.getStyle().layers,i;for(i=0;i<layers.length;i++)if(layers[i].type==='symbol')return layers[i].id;return undefined}
+function paintGroup(item){var box=groupBox(item.stations),g=item.stations,spec=aqSpec(),mid=(box.south+box.north)/2,widthM=(box.east-box.west)*111320*Math.cos(mid*Math.PI/180),heightM=(box.north-box.south)*111320,cell=CELL_M,sw,sh,maxSide=1100;item.box=box;sw=Math.max(2,Math.ceil(widthM/cell));sh=Math.max(2,Math.ceil(heightM/cell));if(sw>maxSide||sh>maxSide){cell=Math.max(widthM,heightM)/maxSide;sw=Math.max(2,Math.ceil(widthM/cell));sh=Math.max(2,Math.ceil(heightM/cell))}item.canvas.width=sw;item.canvas.height=sh;var conc=new Float32Array(sw*sh),wgt=new Float32Array(sw*sh),pi,si,s,val,shape,cx,cy,rad,x0,x1,y0,y1,x,y,lon,lat,dx,dy,along,cross,sigA,r2,w,local,i,mppX=widthM/sw,mppY=heightM/sh,cosLat;for(pi=0;pi<sw*sh;pi++){conc[pi]=-1;wgt[pi]=0}for(si=0;si<g.length;si++){s=g[si];val=hourVal(s[spec.key],hour);if(val==null)continue;shape=shapeOf(s);cx=(s.lon-box.west)/(box.east-box.west)*sw;cy=(box.north-s.lat)/(box.north-box.south)*sh;rad=Math.max(shape.down,shape.up,shape.cross)/Math.min(mppX,mppY)+1;x0=Math.max(0,Math.floor(cx-rad));x1=Math.min(sw-1,Math.ceil(cx+rad));y0=Math.max(0,Math.floor(cy-rad));y1=Math.min(sh-1,Math.ceil(cy+rad));cosLat=Math.cos(s.lat*Math.PI/180);for(y=y0;y<=y1;y++){lat=box.north-(y+0.5)/sh*(box.north-box.south);dy=(lat-s.lat)*111320;for(x=x0;x<=x1;x++){lon=box.west+(x+0.5)/sw*(box.east-box.west);dx=(lon-s.lon)*111320*cosLat;if(shape.wind){along=(dx*shape.u+dy*shape.v)/shape.spd;cross=(-dx*shape.v+dy*shape.u)/shape.spd;sigA=along>=0?shape.down:shape.up;r2=(along*along)/(sigA*sigA)+(cross*cross)/(shape.cross*shape.cross)}else{r2=(dx*dx+dy*dy)/(REACH_M*REACH_M)}if(r2>1)continue;w=Math.exp(-1.55*r2);if(blendField)w=Math.exp(-1.05*r2);local=val*(0.38+0.62*Math.exp(-1.15*r2));i=y*sw+x;if(conc[i]<0)conc[i]=0;conc[i]+=local*w;wgt[i]+=w}}}var img=item.ctx.createImageData(sw,sh),data=img.data,n=conc.length,a,o,rgb,levels=[],v,peak=0;for(pi=0;pi<n;pi++)if(wgt[pi]>peak)peak=wgt[pi];for(pi=0;pi<n;pi++){if(wgt[pi]<=0.02){conc[pi]=-1;continue}v=conc[pi]/wgt[pi];conc[pi]=v;a=Math.max(0.22,Math.min(0.82,0.28+wgt[pi]/Math.max(peak,0.001)*0.54));if(blendField)a=Math.max(0.18,Math.min(0.78,0.24+wgt[pi]*0.7));rgb=depthRgb(spec,v);o=pi*4;data[o]=rgb[0];data[o+1]=rgb[1];data[o+2]=rgb[2];data[o+3]=Math.round(a*255)}spec.bands.forEach(function(b){if(b[0]<1e8)levels.push(b[0])});item.ctx.putImageData(img,0,0);if(!hideLines)drawContours(item.ctx,conc,sw,sh,levels)}
+function fieldCoords(box){return [[box.west,box.north],[box.east,box.north],[box.east,box.south],[box.west,box.south]]}
+function ensureFields(){var before=firstSymbol(),i,item,id,url,coords;if(!groups.length)groups=makeGroups().map(function(sts){var canvas=document.createElement('canvas');canvas.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(canvas);return {stations:sts,box:groupBox(sts),canvas:canvas,ctx:canvas.getContext('2d')}});for(i=0;i<groups.length;i++){item=groups[i];id='aqfield'+i;paintGroup(item);url=item.canvas.toDataURL('image/png');coords=fieldCoords(item.box);if(!map.getSource(id)){map.addSource(id,{type:'image',url:url,coordinates:coords});map.addLayer({id:id,type:'raster',source:id,paint:{'raster-opacity':1,'raster-fade-duration':0,'raster-resampling':'linear'}},before)}else map.getSource(id).updateImage({url:url,coordinates:coords})}map.triggerRepaint()}
+function clearMarkers(){markers.forEach(function(m){m.remove()});markers=[]}
+function drawMarkers(){clearMarkers();if(!map||!window.MAP1217||hideDots)return;var spec=aqSpec();MAP1217.stations.forEach(function(s){var val=hourVal(s[spec.key],hour),b=bandOf(spec,val),w=windOf(s),el=document.createElement('div');el.style.cssText='width:11px;height:11px;border-radius:50%;border:1px solid #0e1b24;background:'+(val==null?'#8aa0ab':depthHex(spec,val));var html='<b>'+s.id+'</b> '+s.n+'<br>'+s.county+' '+s.site+'<br>'+spec.label+' '+(val==null?'—':(val>=100?val.toFixed(0):val.toFixed(1))+' '+spec.unit+' · '+b.name);html+=w?'<br>風速 '+w.spd.toFixed(1)+' m/s':'<br>風 無有效風向';var mk=new mapboxgl.Marker({element:el}).setLngLat([s.lon,s.lat]).setPopup(new mapboxgl.Popup({offset:12}).setHTML(html)).addTo(map);markers.push(mk)})}
+function refresh(){if(!ready)return;$('#note').textContent=rangeNote();paintLegend();ensureFields();drawMarkers()}
+function addTerrain(){if(!map.getSource('mapbox-dem'))map.addSource('mapbox-dem',{type:'raster-dem',url:'mapbox://mapbox.mapbox-terrain-dem-v1',tileSize:512,maxzoom:14});map.setTerrain({source:'mapbox-dem',exaggeration:1.45});if(!map.getLayer('sky'))map.addLayer({id:'sky',type:'sky',paint:{'sky-type':'atmosphere','sky-atmosphere-sun-intensity':12}})}
+function fly(name){var v=FITS[name];if(!map||!v)return;map.easeTo({center:v.center,zoom:v.zoom,pitch:v.pitch,bearing:v.bearing,duration:900})}
+function setHour(h){hour=h;$('#hour').value=h;$('#clock').textContent=(h<10?'0':'')+h+':00';refresh()}
+function togglePlay(){playOn=!playOn;$('#play').textContent=playOn?'❚❚':'▶';if(playTimer){clearInterval(playTimer);playTimer=null}if(playOn)playTimer=setInterval(function(){setHour(hour>=23?0:hour+1)},800)}
+function boot(){var token=(window.MAPBOX_TOKEN||'').trim();if(!token||typeof mapboxgl==='undefined'||!window.MAP1217){$('#note').textContent='立體地圖資料尚未載入。';return}mapboxgl.accessToken=token;map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/outdoors-v12',center:FITS.khh.center,zoom:FITS.khh.zoom,pitch:FITS.khh.pitch,bearing:FITS.khh.bearing,antialias:true,maxPitch:80});map.addControl(new mapboxgl.NavigationControl({visualizePitch:true}),'top-right');map.on('style.load',function(){addTerrain();ready=true;refresh()});map.on('error',function(e){if(e&&e.error&&$('#note'))$('#note').textContent='立體地圖沒有起來。請確認網路與 Mapbox 設定。'})}
+document.addEventListener('click',function(e){var t=e.target,g;if(g=t.closest('[data-metric]')){metric=g.getAttribute('data-metric');document.querySelectorAll('[data-metric]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-metric')===metric)});refresh();return}if(t.closest('[data-dots]')){hideDots=!hideDots;t.closest('[data-dots]').classList.toggle('on',hideDots);t.closest('[data-dots]').textContent=hideDots?'顯示點位':'隱藏點位';drawMarkers();return}if(t.closest('[data-lines]')){hideLines=!hideLines;t.closest('[data-lines]').classList.toggle('on',hideLines);t.closest('[data-lines]').textContent=hideLines?'顯示線':'隱藏線';refresh();return}if(t.closest('[data-blend]')){blendField=!blendField;t.closest('[data-blend]').classList.toggle('on',blendField);refresh();return}if(g=t.closest('[data-fit]')){document.querySelectorAll('[data-fit]').forEach(function(b){b.classList.toggle('on',b===g)});fly(g.getAttribute('data-fit'));return}if(t.id==='play')togglePlay()});
+document.addEventListener('input',function(e){if(e.target.id==='hour'){if(playOn)togglePlay();setHour(+e.target.value)}});
+boot();
+})();
+</script>
+</body>
+</html>

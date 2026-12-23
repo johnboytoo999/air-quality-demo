@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>空品監測系統｜操作畫面示意</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/mapbox-gl.css">
+<meta name="claude:search" content="空氣品質監測管理系統的前端畫面示意，可點選切換測站列表與詳細頁、含 P50 P95 P99 的走勢圖、感測器與 Sensor 產品清單、告警規則與紀錄、LINE 使用者、AI 排程與對話、角色權限、通知紀錄。使用示意資料，像後台管理系統的 UI 原型。">
+<style>
+:root{--bg:#f3f6f7;--card:#fff;--fg:#17242b;--mut:#5c6b73;--line:#dce3e7;--acc:#0b7a75;--accbg:#e1f3f1;--ok:#15803d;--okbg:#dcf5e3;--warn:#b45309;--warnbg:#fdf0dc;--bad:#b91c1c;--badbg:#fde4e4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f171b;--card:#18242a;--fg:#e8eff2;--mut:#9fb0b8;--line:#2a3a42;--acc:#4fd1c5;--accbg:#143a38;--ok:#6ee7a0;--okbg:#14301f;--warn:#f6ad55;--warnbg:#3a2a12;--bad:#fca5a5;--badbg:#3d1a1a}}
+:root[data-theme="dark"]{--bg:#0f171b;--card:#18242a;--fg:#e8eff2;--mut:#9fb0b8;--line:#2a3a42;--acc:#4fd1c5;--accbg:#143a38;--ok:#6ee7a0;--okbg:#14301f;--warn:#f6ad55;--warnbg:#3a2a12;--bad:#fca5a5;--badbg:#3d1a1a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+.app{display:flex;min-height:100vh}
+.side{width:190px;flex:none;background:var(--card);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:env(safe-area-inset-top,0px);align-self:flex-start;max-height:100vh;overflow-x:hidden;overflow-y:auto;transition:width .22s ease,padding .22s ease}
+.sidehead{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px}
+.brand{font-weight:700;font-size:15px;padding:0 8px;color:var(--acc);min-width:0}
+button.fold,button.reopen{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);width:28px;height:28px;border-radius:8px;cursor:pointer;flex:none;line-height:1}
+.reopen{position:fixed;z-index:1200;left:10px;top:calc(10px + env(safe-area-inset-top,0px));display:none;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.app.fold .side{width:0;padding-left:0;padding-right:0;border-right-width:0;overflow:hidden;pointer-events:none;visibility:hidden}
+.app.fold .reopen{display:grid}
+.app.fold .page{padding-top:52px}
+.app.fold .page.mapmode{padding-top:0}
+.app.fold .page.mapmode .maptop{left:48px}
+.side a{display:block;padding:7px 10px;border-radius:8px;color:var(--fg);text-decoration:none;white-space:nowrap}
+.side a.on{background:var(--accbg);color:var(--acc);font-weight:600}
+.side button.navgrp{display:block;width:100%;text-align:left;margin:12px 0 4px;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:var(--mut);font:inherit;font-size:11px;font-weight:700;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
+.side button.navgrp::after{content:"▸";float:right;color:var(--mut);font-weight:400;letter-spacing:0}
+.side button.navgrp.open::after{content:"▾"}
+.navsub a{padding-left:22px;font-size:13px}
+.page.mapmode{padding:0;height:100vh;overflow:hidden;display:flex}
+.mapstage{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#0e1b24}
+.maptop{position:absolute;z-index:500;top:12px;left:12px;right:56px;display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
+.maptop>*{pointer-events:auto}
+.mapcard{background:rgba(14,27,36,.92);color:#e8eff2;border:1px solid #2a3a42;border-radius:12px;padding:8px 12px}
+.mapcard b{font-size:15px}
+.mapcard span,.mapcard p{display:block;color:#9fb3bd;font-size:12px;margin:0}
+.mapcard p{margin-top:4px;max-width:460px}
+.jumps{display:flex;gap:6px;flex-wrap:wrap}
+.aqpick{display:flex;gap:6px;flex-wrap:wrap}
+.tone{display:flex;gap:6px}
+.jumps .btn.o,.aqpick .btn.o,.tone .btn.o{background:#122833;color:#e7f2f6;border-color:#2c4654;padding:4px 10px}
+.aqpick .btn.o.on,.tone .btn.o.on{background:#3dcec4;color:#0e1b24;border-color:#3dcec4}
+.maplegend{position:absolute;z-index:500;left:12px;bottom:72px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.lg{display:flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block}
+.mapdock{position:absolute;z-index:500;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:12px}
+.mapplay{width:34px;height:34px;border-radius:50%;border:1px solid #2c4654;background:#122833;color:#e7f2f6;font:15px/1 inherit;cursor:pointer;flex:none}
+.mapdock b{min-width:76px}
+.mapdock select{font:inherit;font-size:13px;background:#122833;color:#e7f2f6;border:1px solid #2c4654;border-radius:8px;padding:4px 6px;flex:none}
+#mbform{display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:280px}
+#mbform input{width:100%;min-width:0}
+.mapdock input[type=range]{flex:1;min-width:0;padding:0;border:0;background:transparent;accent-color:#3dcec4}
+.leaflet-div-icon.warrow{background:transparent;border:none}
+.fmark{background:#f6ad55;border:1px solid #1a1208;border-radius:1px}
+.gmark{background:#5b8def;border:1px solid #0e1b24;border-radius:50%}
+.windfield{pointer-events:none}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#18242a;color:#e8eff2;box-shadow:none}
+.leaflet-popup-content{margin:10px 12px;line-height:1.55}
+.leaflet-container a.leaflet-popup-close-button{color:#9fb3bd}
+.page{flex:1;min-width:0;padding:22px 24px 48px}
+h1{font-size:21px;margin:0 0 14px}
+.demo{background:var(--warnbg);color:var(--warn);padding:5px 12px;border-radius:8px;margin-bottom:14px;font-size:13px}
+.bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+input,select{font:inherit;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+input[type=text]{min-width:240px}
+.btn{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:6px 14px;cursor:pointer}
+a.btn{display:inline-block;text-decoration:none}
+.btn.o{background:var(--card);color:var(--fg);border:1px solid var(--line)}
+:root[data-theme="dark"] .btn{color:#0f171b}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#0f171b}}
+.sc{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.tbl{border-collapse:collapse;width:100%;min-width:640px}
+.tbl th,.tbl td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.linetbl th,.linetbl td{padding:12px 16px}
+.linetbl th:nth-child(4),.linetbl td:nth-child(4){padding-right:28px;white-space:nowrap}
+.linetbl th:nth-child(5),.linetbl td:nth-child(5){padding-left:24px}
+.linetbl th:nth-child(6),.linetbl td:nth-child(6){padding-left:20px;white-space:nowrap}
+.tbl th{background:var(--bg);color:var(--mut);font-weight:600;white-space:nowrap}.tbl tr:last-child td{border:0}
+.chip{display:inline-block;font-size:12px;padding:1px 9px;border-radius:99px;background:var(--bg);color:var(--mut);margin:1px 3px 1px 0}
+button.chip{border:0;cursor:pointer;font:inherit}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}.chip.acc{background:var(--accbg);color:var(--acc)}
+.lnk{color:var(--acc);cursor:pointer;font-weight:600;text-decoration:underline}
+.pager{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--mut)}
+.pg{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:2px 10px;cursor:pointer}.pg.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:15px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.kv b{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.lv{display:grid;grid-template-columns:90px repeat(2,110px) 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lv input{width:100%}
+.lvblock{padding:8px 0;border-bottom:1px solid var(--line)}
+.lvblock .lv{border-bottom:0;padding-bottom:0}
+.rulebox{margin:8px 0 2px}
+.tray,.expr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tray{margin-bottom:8px}
+.tray b,.formula span{font-size:12px;color:var(--mut);font-weight:500}
+.dtag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 10px;cursor:grab;font-size:12px;user-select:none}
+.dtag.placed{background:var(--accbg);color:var(--acc);border-color:transparent}
+.dtag button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;padding:0 0 0 2px;line-height:1}
+.grp{position:relative;min-width:148px;min-height:40px;border:1px dashed var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg)}
+.grp-x{position:absolute;top:-8px;right:-8px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--mut);cursor:pointer;font:inherit;line-height:1;padding:0}
+.grp.over{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.op{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--acc)}
+.hint{color:var(--mut);font-size:12px}
+.formula{margin:6px 0 0;font-size:13px}
+.tog{width:38px;height:22px;border-radius:99px;background:var(--acc);position:relative;display:inline-block;vertical-align:middle}
+.tog::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}.tog.off{background:var(--line)}.tog.off::after{right:auto;left:3px}
+.linesw{position:relative;display:inline-flex;align-items:center;width:78px;height:28px;padding:0;border:0;border-radius:4px;background:var(--acc);color:#fff;cursor:pointer;font:inherit;overflow:hidden;vertical-align:middle}
+.linesw i{position:absolute;top:3px;left:53px;width:22px;height:22px;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:left .2s ease}
+.linesw b{position:absolute;left:6px;right:28px;font-size:12px;font-weight:700;line-height:28px;text-align:center}
+.linesw.off{background:var(--line);color:var(--mut)}
+.linesw.off i{left:3px}
+.linesw.off b{left:28px;right:6px}
+.av{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--accbg);color:var(--acc);align-items:center;justify-content:center;font-weight:700;margin-right:8px;vertical-align:middle}
+.chat{max-width:520px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:85%;padding:8px 12px;border-radius:14px;background:var(--bg)}.b.me{align-self:flex-end;background:var(--accbg)}
+.b small{display:block;color:var(--mut)}
+.b.cardb{max-width:100%;padding:0;background:transparent}
+.flexcard{width:min(340px,100%);background:#fff;color:#1f2937;border-radius:16px;overflow:hidden;box-shadow:0 1px 6px rgba(15,23,42,.12)}
+.flexcard .hd{padding:14px 16px 6px}
+.flexcard h3{margin:0;color:#1d4ed8;font-size:20px;line-height:1.3}
+.flexcard .dt,.flexcard .meta,.flexcard th,.flexcard .done{color:#6b7280}
+.flexcard .dt{font-size:13px;margin-top:2px}
+.flexcard .st{padding:10px 16px 6px}
+.flexcard .st b{display:block;font-size:16px}
+.flexcard .meta{font-size:13px;line-height:1.45}
+.flexcard table{width:100%;border-collapse:collapse;font-size:13px}
+.flexcard th,.flexcard td{padding:7px 8px;text-align:left;border-bottom:1px solid #e5e7eb}
+.flexcard th:first-child,.flexcard td:first-child{padding-left:16px}
+.flexcard th:last-child,.flexcard td:last-child{padding-right:16px}
+.flexcard th{font-weight:500}
+.flexcard .avg,.flexcard .unit{color:#1d4ed8}
+.flexcard .done{display:flex;justify-content:space-between;padding:10px 16px;font-size:13px}
+.flexcard .go{display:block;width:calc(100% - 24px);margin:4px 12px 12px;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 12px;font:inherit;font-weight:600;cursor:pointer}
+.rules{margin:0;padding-left:20px;color:var(--fg)}
+.rules li{margin:0 0 6px}
+.aiwrite{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0 0;line-height:1.7}
+.aibox{margin-top:14px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:88px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps b{display:block}
+.steps small{display:block;color:var(--mut);margin-top:2px}
+.stepwait{color:var(--mut)}.steprun{color:var(--acc);font-weight:700}.stepdone{color:var(--ok)}.stepskip{color:var(--warn)}
+.trend svg{width:100%;height:auto;display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}.ctl label{cursor:pointer}
+.trend{background:#0e1b24;color:#d7e3ea;border:1px solid #21404d;border-radius:12px;padding:14px 16px 8px;margin-bottom:14px}
+.trend h3{margin:0 0 6px;color:#f4f8fa;font-size:16px}
+.trend .lead{color:#9fb3bd;font-size:13px;margin:0 0 12px}
+.trend .ctl select{background:#122833;color:#e7f2f6;border:1px solid #2c4654}
+.trend .ctl label{color:#d5e2ea}
+.trend .ctl input{accent-color:#2ec4b6}
+.trend .note{color:#8aa0ab;font-size:12px;margin:6px 0 6px}
+.live{display:inline-flex;align-items:center;gap:6px;color:#7dffe8;font-size:12px;font-weight:600}
+.live i{width:8px;height:8px;border-radius:50%;background:#3dcec4;animation:pulse 1.6s infinite}
+@keyframes popv{0%{background:#143a38;color:#7dffe8}100%{background:transparent;color:inherit}}
+.flash{animation:popv .9s ease}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,206,196,.7)}70%{box-shadow:0 0 0 7px rgba(61,206,196,0)}100%{box-shadow:0 0 0 0 rgba(61,206,196,0)}}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 14px}
+.checks label{display:flex;gap:8px;align-items:flex-start}
+#csvmodal .sheet{max-height:calc(100vh - 56px);display:flex;flex-direction:column;overflow:hidden}
+.csvbody{overflow:auto;min-height:0;padding-right:4px}
+.csvsec{margin:0 0 12px}
+.csvsec h4{margin:0 0 6px;font-size:13px}
+.pickhead{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.pickhead input[type=text]{flex:1;min-width:160px}
+.picklist{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.picklist label{display:flex;gap:8px;align-items:center;padding:3px 0}
+.sheet input[type=date]{width:100%;min-width:0}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(8,14,18,.62);display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+.sheet{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(760px,100%);padding:16px 18px 6px;box-shadow:0 16px 48px rgba(0,0,0,.35)}
+.sheet h3{margin:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-bottom:12px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+.sheet .fields input,.sheet .fields select{width:100%;min-width:0}
+.sheet input[type=checkbox]{width:auto;flex:none}
+:root[data-theme="dark"] .btn.o{color:var(--fg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.o{color:var(--fg)}}
+#toast{position:fixed;z-index:60;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:8px;display:none}
+@media (max-width:760px){.app{flex-direction:column}.side{width:auto;position:static;max-height:none;display:flex;overflow-x:auto;gap:4px;padding:8px}.brand{display:none}.sidehead{margin:0}.side button.navgrp{width:auto;margin:0}.navsub{display:flex;gap:4px}.navsub a{padding-left:10px}.page{padding:16px 14px 40px}.page.mapmode{height:calc(100vh - 64px)}.fields{grid-template-columns:1fr}.lv{grid-template-columns:1fr 1fr}.app.fold .side{display:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app"><button type="button" class="reopen" data-unfold aria-label="展開選單">›</button><nav class="side" id="nav"></nav><main class="page" id="pg"></main></div>
+<div id="toast">示意畫面：此按鈕尚未接上功能</div>
+<script src="demo-data.js"></script>
+<script src="factory-data.js"></script>
+<script src="gas-data.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/mapbox-gl.js"></script>
+<script src="vendor/leaflet-mapbox-gl.js"></script>
+<script src="map-data.js"></script>
+<script src="map-minute.js"></script>
+<script src="設定/mapbox.js"></script>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var NAVGRP=[
+{id:'map',name:'地圖監測',items:[['aqi','空氣品質'],['wind','風向']]},
+{id:'admin',name:'後台管理',items:[['stations','測站管理'],['factories','工廠清單'],['gas','加油站'],['devices','感測器產品'],['sensors','Sensor 產品']]},
+{id:'sys',name:'系統功能',items:[['roles','角色與權限'],['users','使用者']]},
+{id:'plat',name:'平台串接管理',items:[['line','LINE 使用者'],['chat','LINE AI 對話'],['schedules','排程清單'],['tags','tag 列表'],['rules','告警規則'],['alerts','告警紀錄'],['analyses','AI分析列表'],['logs','通知紀錄']]}
+];
+var navOpen={map:true,admin:true,sys:true,plat:true};
+function grpHas(g,id){for(var i=0;i<g.items.length;i++)if(g.items[i][0]===id)return true;return false}
+function openNavFor(id){NAVGRP.forEach(function(g){if(grpHas(g,id))navOpen[g.id]=true})}
+function ch(t,c){return '<span class="chip '+(c||'')+'">'+t+'</span>'}
+function tbl(h,r,cls){return '<div class="sc"><table class="tbl'+(cls?' '+cls:'')+'"><thead><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr></thead><tbody>'+r.map(function(w){return '<tr>'+w.map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'}
+function tog(on){return '<span class="tog'+(on?'':' off')+'"></span>'}
+var DM='<div class="demo">示意畫面與假資料，用於說明功能與操作流程。</div>';
+function bar(b){return '<div class="bar"><input type="text" placeholder="搜尋" aria-label="搜尋"><button class="btn" data-toast>'+b+'</button></div>'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function clipTime(t,n){return String(t||'').replace('T',' ').slice(0,n||16)}
+function fmtCoord(n){return Number(n).toFixed(6)}
+var S=((window.DEMO_DATA&&window.DEMO_DATA.stations)||[]).map(function(s){return {id:s.id,n:s.name,county:s.county,f:s.site,lat:s.lat,lon:s.lon,created:s.created,updated:s.updated}});
+var sel=S[0],q='',pg=0,lv=2,PAGE=20,liveTimer=null,liveElapsed=0,seriesCache={};
+var ruleStation=S[0]?S[0].id:'',ruleItem='pm2_5';
+var RULE_ITEMS=[{id:'pm2_5',label:'PM2.5',unit:'µg/m³',a:35,b:30,step:19},{id:'pm10',label:'PM10',unit:'µg/m³',a:100,b:90,step:25},{id:'no2',label:'NO2',unit:'ppb',a:100,b:90,step:25},{id:'no',label:'NO',unit:'ppb',a:100,b:90,step:25},{id:'nox',label:'NOx',unit:'',a:100,b:90,step:25},{id:'so2',label:'SO2',unit:'ppb',a:75,b:65,step:20},{id:'voc',label:'VOC',unit:'ppb',a:500,b:450,step:100},{id:'battery',label:'電量',unit:'%',a:20,b:30,step:-10,low:1}];
+function ruleItemById(id){for(var i=0;i<RULE_ITEMS.length;i++)if(RULE_ITEMS[i].id===id)return RULE_ITEMS[i];return RULE_ITEMS[0]}
+function ruleStationById(id){for(var i=0;i<S.length;i++)if(S[i].id===id)return S[i];return S[0]||null}
+var FACTORIES=((window.FACTORY_DATA&&window.FACTORY_DATA.items)||[]);
+var fq='',fpg=0,fcounty='';
+var GAS=((window.GAS_DATA&&window.GAS_DATA.items)||[]);
+var gq='',gpg=0,gcounty='';
+function fmtDist(m){m=+m||0;return m<1000?Math.round(m)+' m':(m/1000).toFixed(1)+' km'}
+var TAGS=[{id:'duty',name:'值班',note:'值班人員，收第 1 級以上告警',n:2},{id:'lead',name:'主管',note:'主管，收較高等級告警',n:2},{id:'khh',name:'高雄',note:'高雄港相關排程與通知',n:0},{id:'hsz',name:'新竹',note:'新竹測站相關排程與通知',n:0},{id:'tpe',name:'台北',note:'台北測站相關排程與通知',n:0},{id:'kel',name:'基隆',note:'基隆測站相關排程與通知',n:0},{id:'staff',name:'員工',note:'一般員工',n:0},{id:'night',name:'夜班',note:'夜班人員',n:0},{id:'day',name:'日班',note:'日班人員',n:0},{id:'admin',name:'系統管理員',note:'系統帳號裡的系統管理員',n:1}];
+var LINE_USERS=[{id:'john',n:'John Chang',m:'張三豐',ok:1,on:1,tags:['值班','主管']},{id:'amy',n:'Amy Lin',m:'林小美',ok:1,on:1,tags:['值班']},{id:'mark',n:'Mark Wu',m:'吳大偉',ok:0,on:0,tags:[]},{id:'eva',n:'Eva Chen',m:'陳怡君',ok:1,on:1,tags:['主管']}];
+function lineById(id){for(var i=0;i<LINE_USERS.length;i++)if(LINE_USERS[i].id===id)return LINE_USERS[i];return null}
+function lineTags(tags){return tags&&tags.length?tags.map(function(name){return '<span class="chip acc">#'+esc(name)+'</span>'}).join(''):'—'}
+var ruleNotify={1:[['duty']],2:[['lead','khh'],['admin']]};
+var alertPick=null;
+var ALERTS=[{id:'a1',t:'12/18 09:12',st:'TIPC-KHH-003',item:'PM2.5',lv:'第 2 級',val:'58 µg/m³',state:'告警中',tone:'bad',off:'—'},{id:'a2',t:'12/18 08:40',st:'FB-GX-001',item:'PM2.5',lv:'第 1 級',val:'37 µg/m³',state:'已解除',tone:'ok',off:'09:05'},{id:'a3',t:'12/18 06:18',st:'TIPC-TPE-002',item:'NO2',lv:'第 1 級',val:'175 ppb',state:'已解除',tone:'ok',off:'06:50'},{id:'a4',t:'12/17 22:03',st:'TIPC-KEL-002',item:'PM10',lv:'第 1 級',val:'125 µg/m³',state:'已解除',tone:'ok',off:'22:41'},{id:'a5',t:'12/17 15:30',st:'TIPC-KHH-001',item:'斷線',lv:'—',val:'—',state:'已解除',tone:'ok',off:'16:02'}];
+var ALERT_AI={
+a1:{verdict:'高機率為高雄港上風向共同來源，尚不能指認為某一座工廠。',brief:'本站當時沒有有效風向。鄰近港區測站有西北風，且多站一起偏高。',text:'根據 12/18 09:12，TIPC-KHH-003（東1-建通大門口）PM2.5 觸發值 58 µg/m³，達到第 2 級。\n本站當時風速為 0，風向 360，依規則視為無有效風向，不能單靠本站風向指向上風處。\n同一時間，鄰近高雄港測站風向多為西北風，港區多站一起偏高，比較不像只有這一站旁邊的單一來源。\n這次沒有 HYSPLIT 軌跡。近距離先用測站風向；跨區傳輸才改用 HYSPLIT。\n後台管理已有工廠清單，但沒有有效風向，不能用上風扇形對到某一座工廠。\n所以高機率為高雄港上風向共同來源或港區作業。'},
+a2:{verdict:'高機率為關西服務區局部來源，尚不能指認為某一座工廠。',brief:'兩站當時都沒有有效風向，而且相距很近。',text:'根據 12/18 08:40，FB-GX-001（關西服務站-B區）PM2.5 觸發值 37 µg/m³，達到第 1 級。\n本站當時風速為 0，風向 360，沒有有效風向。相鄰的 FB-GX-002 當時風速也是 0。\n兩站都在關西服務區，距離很近。沒有風向時，不能用上風扇形去對工廠。\n後台管理已有工廠清單，但沒有有效風向，不能指名工廠。\n所以高機率為關西服務區局部來源。'},
+a3:{verdict:'高機率為臺北港局部燃燒或交通來源，尚不能指認為某一座工廠。',brief:'本站沒有有效風向。NO2 偏高較接近燃燒或交通排放。',text:'根據 12/18 06:18，TIPC-TPE-002（東2-2 B3道路）NO2 觸發值 175 ppb，達到第 1 級。\n本站當時風速為 0，風向 360，沒有有效風向。鄰近臺北港測站裡，有的無風，有的風向不一致，不能合成一個上風方向。\nNO2 偏高較接近燃燒或交通排放，單靠這一項仍不能對到某一座工廠。\n後台管理已有工廠清單，但沒有有效風向，不能指名工廠。\n所以高機率為臺北港局部燃燒或交通來源。'},
+a4:{verdict:'高機率為基隆港局部揚塵或作業來源，尚不能指認為某一座工廠。',brief:'本站沒有有效風向。PM10 要搭配作業與揚塵一起看。',text:'根據 12/17 22:03，TIPC-KEL-002（西岸北貨櫃 B燈塔）PM10 觸發值 125 µg/m³，達到第 1 級。\n本站當時風速為 0，風向 360，沒有有效風向。基隆港多數測站當時也沒有有效風向，不能做上風向追溯。\nPM10 來源較雜，港區比較常見的是揚塵或裝卸作業。沒有同時升高的 SO2、NOx，不能直接寫成燃燒排放。\n後台管理已有工廠清單，但沒有有效風向，不能指名工廠。\n所以高機率為基隆港局部揚塵或作業來源。'},
+a5:{verdict:'這筆是斷線，不做污染來源判斷。',brief:'斷線只代表設備或資料中斷。',text:'根據 12/17 15:30，TIPC-KHH-001（東7-S20道路）告警項目為斷線。\n斷線沒有污染濃度，也沒有可對照的排放特徵。\n依規則不做風向、HYSPLIT 或工廠判斷。\n所以這筆維持設備異常，不寫污染來源。'}
+};
+var ANALYSIS_NOTE={
+a1:{wind:'本站風速 0、風向 360，沒有有效風向。鄰近港區測站多為西北風。',inventory:'已對工廠清單與加油站清單。沒有有效風向，不指名工廠或加油站。',hysplit:'近距離先用測站風向。跨區 HYSPLIT 這份畫面尚未接通，已略過。',prelim:'近距離初判：鄰站一起偏高，先看成港區共同來源。HYSPLIT 與最終結論還在後面。'},
+a2:{wind:'本站與 FB-GX-002 當時風速都是 0，沒有有效風向。',inventory:'已對工廠清單與加油站清單。沒有有效風向，不指名工廠或加油站。',hysplit:'近距離先用測站風向。跨區 HYSPLIT 這份畫面尚未接通，已略過。',prelim:'近距離初判：兩站距離很近，先看成關西服務區局部來源。'},
+a3:{wind:'本站沒有有效風向。鄰近臺北港測站風向不一致。',inventory:'已對工廠清單與加油站清單。沒有有效風向，不指名工廠或加油站。',hysplit:'近距離先用測站風向。跨區 HYSPLIT 這份畫面尚未接通，已略過。',prelim:'近距離初判：NO2 偏高，先看成局部燃燒或交通來源。'},
+a4:{wind:'本站與基隆港多數測站當時都沒有有效風向。',inventory:'已對工廠清單與加油站清單。沒有有效風向，不指名工廠或加油站。',hysplit:'近距離先用測站風向。跨區 HYSPLIT 這份畫面尚未接通，已略過。',prelim:'近距離初判：PM10 偏高，先看成局部揚塵或作業來源。'},
+a5:{wind:'',inventory:'',hysplit:'',prelim:''}
+};
+var analysisJobs=[],analysisPick=null,analysisTimer=null,analysisSeq=1;
+try{analysisJobs=JSON.parse(sessionStorage.getItem('air-demo-analyses')||'[]')||[];analysisSeq=analysisJobs.reduce(function(n,j){return Math.max(n,(+String(j.id).replace(/\D/g,'')||0)+1)},1)}catch(e){analysisJobs=[]}
+function saveAnalyses(){try{sessionStorage.setItem('air-demo-analyses',JSON.stringify(analysisJobs))}catch(e){}}
+function alertById(id){for(var i=0;i<ALERTS.length;i++)if(ALERTS[i].id===id)return ALERTS[i];return null}
+function jobByAlert(id){for(var i=0;i<analysisJobs.length;i++)if(analysisJobs[i].alertId===id)return analysisJobs[i];return null}
+function jobById(id){for(var i=0;i<analysisJobs.length;i++)if(analysisJobs[i].id===id)return analysisJobs[i];return null}
+function analysisPlan(alert){if(alert.item==='斷線')return [{key:'kind',title:'確認告警類型',ms:900},{key:'skip',title:'不做污染來源判斷',ms:900},{key:'done',title:'完成',ms:0}];return [{key:'collect',title:'收集告警與鄰站讀值',ms:1200},{key:'wind',title:'檢查測站風向',ms:1400},{key:'inventory',title:'比對工廠清單與加油站清單',ms:1500},{key:'hysplit',title:'HYSPLIT 回溯軌跡',ms:2200},{key:'ai',title:'AI 撰寫分析',ms:1800},{key:'done',title:'完成',ms:0}]}
+function planDuration(alert){return analysisPlan(alert||{item:''}).reduce(function(n,step){return n+(step.ms||0)},0)}
+function jobElapsed(job){var end=job.finishedAt||Date.now();return Math.max(0,end-(job.startedAt||Date.now()))}
+function syncJob(job){var alert=alertById(job.alertId),plan=analysisPlan(alert||{item:''}),elapsed=Math.max(0,Date.now()-(job.startedAt||Date.now())),acc=0,i;for(i=0;i<plan.length;i++){if(plan[i].key==='done'){job.step=i;job.status='done';job.stepKey='done';if(!job.finishedAt)job.finishedAt=(job.startedAt||Date.now())+planDuration(alert);return}if(elapsed<acc+plan[i].ms){job.step=i;job.status='running';job.stepKey=plan[i].key;job.finishedAt=null;return}acc+=plan[i].ms}job.step=plan.length-1;job.status='done';job.stepKey='done';if(!job.finishedAt)job.finishedAt=(job.startedAt||Date.now())+planDuration(alert)}
+function syncAnalyses(){var changed=false;analysisJobs.forEach(function(job){var before=job.status+'|'+job.stepKey;syncJob(job);if(before!==job.status+'|'+job.stepKey)changed=true});if(changed)saveAnalyses();return changed}
+function analysisBusy(){return analysisJobs.some(function(job){return job.status==='running'})}
+function stopAnalysisTick(){if(analysisTimer){clearInterval(analysisTimer);analysisTimer=null}}
+function startAnalysisTick(){if(analysisTimer||!analysisBusy())return;analysisTimer=setInterval(function(){var changed=syncAnalyses();if(changed)paintAnalysisViews();if(!analysisBusy())stopAnalysisTick()},400)}
+function analysisStatusChip(job){if(!job)return ch('未分析','');if(job.status==='running')return ch('分析中','warn');return ch('已完成','ok')}
+function analysisStepLabel(job){if(!job)return '—';var alert=alertById(job.alertId),plan=analysisPlan(alert||{item:''}),step=plan[job.step]||plan[plan.length-1];return step?step.title:'—'}
+function analysisAction(alertId){var job=jobByAlert(alertId);if(!job)return '<button type="button" class="btn o" data-ai-start="'+alertId+'">開始分析</button>';if(job.status==='running')return '<button type="button" class="btn o" data-ai-open="'+job.id+'">看進度</button>';return '<button type="button" class="btn o" data-ai-open="'+job.id+'">看結果</button>'}
+function stepNote(job,key){var note=ANALYSIS_NOTE[job.alertId]||{},alert=alertById(job.alertId);if(key==='collect'&&alert)return alert.st+'　'+alert.t+'　'+alert.item+'　'+alert.val;if(key==='wind')return note.wind||'';if(key==='inventory')return note.inventory||'';if(key==='hysplit')return note.hysplit||'';if(key==='ai')return '依已收集的證據寫結論。';if(key==='kind')return '斷線沒有污染濃度。';if(key==='skip')return '依規則略過風向、HYSPLIT 與工廠比對。';return ''}
+function stepState(job,index,plan){if(job.status==='done'||index<job.step)return plan[index].key==='hysplit'?'skip':'done';if(index===job.step)return 'run';return 'wait'}
+function stepStateText(state){if(state==='run')return '進行中';if(state==='done')return '完成';if(state==='skip')return '略過';return '等待'}
+function analysisStepsHtml(job){var alert=alertById(job.alertId),plan=analysisPlan(alert||{item:''});return '<ol class="steps">'+plan.map(function(step,i){var state=stepState(job,i,plan),note=stepNote(job,step.key);return '<li><span class="step'+state+'">'+stepStateText(state)+'</span><div><b>'+esc(step.title)+'</b>'+(note?'<small>'+esc(note)+'</small>':'')+'</div></li>'}).join('')+'</ol>'}
+function paintAnalysisViews(){var h=location.hash.slice(1)||'';if(h==='alerts'||h==='analyses'||h==='analysis'){var y=window.scrollY;render();window.scrollTo(0,y)}}
+function openAnalysis(jobId){analysisPick=jobId;if(location.hash.slice(1)==='analysis')render();else location.hash='analysis'}
+function startAnalysis(alertId){var alert=alertById(alertId);if(!alert)return;var job=jobByAlert(alertId);if(job){openAnalysis(job.id);return}job={id:'j'+analysisSeq++,alertId:alertId,startedAt:Date.now(),status:'running',step:0,stepKey:''};syncJob(job);analysisJobs.unshift(job);saveAnalyses();startAnalysisTick();openAnalysis(job.id)}
+var dragTag=null;
+function tagById(id){for(var i=0;i<TAGS.length;i++)if(TAGS[i].id===id)return TAGS[i];return null}
+function ruleFormula(groups){var parts=(groups||[]).map(function(g){var names=g.map(function(id){var t=tagById(id);return t?t.name:''}).filter(Boolean);if(!names.length)return '';return names.length>1?'('+names.join(' AND ')+')':names[0]}).filter(Boolean);return parts.length?parts.join(' OR '):'尚未設定'}
+function ruleBoxInner(n){var groups=ruleNotify[n]||[[]];
+var tray=TAGS.length?TAGS.map(function(t){return '<span class="dtag" draggable="true" data-drag="'+esc(t.id)+'" title="拖進下方的條件">#'+esc(t.name)+'</span>'}).join(''):'<span class="hint">尚未建立 tag</span>';
+var expr=groups.map(function(g,gi){var body=g.length?g.map(function(id,i){var t=tagById(id);if(!t)return '';return (i?'<span class="op">AND</span>':'')+'<span class="dtag placed" draggable="true" data-drag="'+esc(id)+'" data-from-lv="'+n+'" data-from-g="'+gi+'" data-from-i="'+i+'" title="拖到別組">#'+esc(t.name)+'<button type="button" data-chip-x="'+n+':'+gi+':'+i+'" aria-label="移出">×</button></span>'}).join(''):'<span class="hint">拖到這裡</span>';var kill=groups.length>1?'<button type="button" class="grp-x" data-grp-x="'+n+':'+gi+'" aria-label="移除這組">×</button>':'';return (gi?'<span class="op">OR</span>':'')+'<div class="grp" data-drop="'+n+'" data-g="'+gi+'">'+body+kill+'</div>'}).join('');
+return '<div class="tray"><b>拖曳 tag</b>'+tray+'</div><div class="expr">'+expr+'<button type="button" class="btn o" data-or-add="'+n+'">＋ OR</button></div><p class="formula"><span>通知 </span>'+esc(ruleFormula(groups))+'</p>'}
+function paintLevel(n){var box=document.querySelector('.rulebox[data-level="'+n+'"]');if(box)box.innerHTML=ruleBoxInner(n)}
+function lvCard(n,a,b){return '<div class="lvblock"><div class="lv"><b>第 '+n+' 級警戒</b><label>警報值 a<input type="number" value="'+a+'"></label><label>解除值 b<input type="number" value="'+b+'"></label><span></span>'+tog(1)+'</div><div class="rulebox" data-level="'+n+'">'+ruleBoxInner(n)+'</div></div>'}
+var R={
+stations:function(){return '<h1>測站管理</h1>'+DM+'<div class="bar"><input type="text" id="q" placeholder="搜尋測站編號、名稱、縣市、場域或供電型態" value="'+esc(q)+'" aria-label="搜尋測站"><button class="btn" data-toast>＋ 新增測站</button><button class="btn o" type="button" data-csv>下載 CSV</button></div><div id="lst"></div>'},
+factories:function(){var counties=[];FACTORIES.forEach(function(f){if(f.county&&counties.indexOf(f.county)<0)counties.push(f.county)});var opts='<option value="">全部縣市</option>'+counties.map(function(c){return '<option value="'+esc(c)+'"'+(c===fcounty?' selected':'')+'>'+esc(c)+'</option>'}).join('');return '<h1>工廠清單</h1><div class="demo">名稱、地址、行業與座標來自環境部環境資料開放平臺 EMS_S_01，擷取日 2026-12-21。只列目前空污列管、空解列日期空白、距任一測站 5 公里內的工廠與製造業固定污染源。加油站另列在加油站頁。洗衣、住宿不列入。</div><div class="bar"><input type="text" id="fq" placeholder="搜尋名稱、行業、地址、管制編號或測站" value="'+esc(fq)+'" aria-label="搜尋工廠"><select id="fcounty" aria-label="縣市">'+opts+'</select></div><div id="flst"></div>'},
+gas:function(){var counties=[];GAS.forEach(function(f){if(f.county&&counties.indexOf(f.county)<0)counties.push(f.county)});var opts='<option value="">全部縣市</option>'+counties.map(function(c){return '<option value="'+esc(c)+'"'+(c===gcounty?' selected':'')+'>'+esc(c)+'</option>'}).join('');return '<h1>加油站</h1><div class="demo">名稱、地址、行業與座標來自環境部環境資料開放平臺 EMS_S_01，擷取日 2026-12-21。只列目前空污列管、空解列日期空白、距任一測站 5 公里內的加油站與加氣站。加油站主要排放油氣，來源判斷時可對照 VOC。</div><div class="bar"><input type="text" id="gq" placeholder="搜尋名稱、地址、管制編號或測站" value="'+esc(gq)+'" aria-label="搜尋加油站"><select id="gcounty" aria-label="縣市">'+opts+'</select></div><div id="glst"></div>'},
+detail:function(){var s=sel;if(!s)return '<h1>測站詳細</h1><p>請先在 demo-data.js 放入測站。</p>';var keys=Object.keys(METRICS).filter(function(k){return codesOf(readGear(s.id)).indexOf(k)>-1}),opts=keys.length?keys.map(function(k){return '<option value="'+k+'">'+METRICS[k].label+'</option>'}).join(''):'<option value="">沒有可繪製的項目</option>';var reports={'FB-GX-001':'FB-GX-001_20261217.pdf','FB-GX-002':'FB-GX-002_20261217.pdf'},report=reports[s.id]||'FB-GX-001_20261217.pdf',reportNote=reports[s.id]?'2026-12-17 單站單日明細':'示意檔，沿用 FB-GX-001 2026-12-17 的報表';return '<div class="bar" style="justify-content:space-between;align-items:flex-start"><h1 style="margin:0">'+esc(s.id)+' <small style="font-weight:400">'+esc(s.n)+'</small></h1><a class="btn" href="'+esc(report)+'" download>下載單日明細</a></div><p style="color:var(--mut);margin:-4px 0 12px">'+reportNote+'</p>'+DM+'<p><a class="lnk" href="#stations">‹ 回測站列表</a></p>'+stationCard(s)+'<div class="card"><h3>示意警報值</h3><p style="color:var(--mut);margin:0 0 8px">紅線與下表是同一組數字，用來對照圖上剛剛進來的那一筆。沒有列出來的項目，代表這次沒有設定門檻。</p>'+tbl(['項目','示意警報值','目前值','結果'],alarmRows())+'</div><div class="trend"><div class="bar" style="justify-content:space-between"><h3 style="margin:0">走勢圖</h3><span class="live"><i></i>模擬連線</span></div><p class="lead">曲線會每 5 秒推進一筆，方便現場展示；正式環境是每分鐘一筆。P50、P95、P99 依目前畫面上的點重算。</p><div class="ctl"><select id="sel">'+opts+'</select><select id="rng"><option value="day">當日</option><option value="w">近 7 天</option><option value="m">近 30 天</option></select><label><input type="checkbox" id="c50" checked> P50</label><label><input type="checkbox" id="c95" checked> P95</label><label><input type="checkbox" id="c99"> P99</label><label><input type="checkbox" id="cal" checked> 警報線</label></div><svg id="svg" viewBox="0 0 860 300" role="img" aria-label="走勢圖"></svg><p class="note"><span id="cnote"></span> <span id="tick"></span></p></div>'},
+devices:function(){return '<h1>感測器產品清單</h1>'+DM+bar('＋ 新增感測器')+tbl(['廠商','型號','類型','可搭 Sensor 數','使用測站數','狀態'],[['品牌A','AQ-Pro 3','空品綜合型','8','62',ch('使用中','ok')],['品牌A','AQ-Lite','PM 專用','2','21',ch('使用中','ok')],['品牌F','EnvBox 5','空品＋氣象','10','16',ch('使用中','ok')],['品牌G','GX-100','氣體專用','4','0',ch('停用','')]])},
+sensors:function(){return '<h1>Sensor 產品清單</h1>'+DM+bar('＋ 新增 Sensor')+tbl(['品牌','型號','SensorCode','單位','量程','使用數'],[['品牌B','PM-210','pm2_5、pm10','µg/m³','0–1000','83'],['品牌C','GX-NO2','no2','ppb','0–2000','47'],['品牌C','GX-NOX','nox','（未標示，可補）','—','47'],['品牌E','PID-10','voc','ppb','0–5000','31'],['品牌D','WS-30','wind_speed、wind_direct','m/sec、degrees','0–60','26'],['品牌D','TH-12','temperature、humidity','℃、%','—','99']])},
+tags:function(){var rows=TAGS.map(function(t){return [ch('#'+esc(t.name),'acc'),esc(t.note),String(t.n),'<button type="button" class="btn o" data-tag-del="'+esc(t.id)+'">刪除</button>']});return '<h1>tag 列表</h1>'+DM+'<p style="color:var(--mut)">告警規則的通知對象從這裡選。LINE 使用者頁上的 tag 也是這一份。</p><div class="bar"><input type="text" id="tagname" placeholder="tag 名稱，例如 夜班" aria-label="tag 名稱"><input type="text" id="tagnote" placeholder="說明" aria-label="說明"><button class="btn" type="button" data-tag-add>＋ 新增 tag</button></div>'+(rows.length?tbl(['tag','說明','LINE 人數','操作'],rows):'<p style="color:var(--mut)">尚未建立 tag。</p>')},
+rules:function(){var st=ruleStationById(ruleStation),item=ruleItemById(ruleItem),h='',stOpts=S.map(function(s){return '<option value="'+esc(s.id)+'"'+(st&&s.id===st.id?' selected':'')+'>'+esc(s.id)+'　'+esc(s.n)+'</option>'}).join(''),itemOpts=RULE_ITEMS.map(function(it){return '<option value="'+esc(it.id)+'"'+(it.id===item.id?' selected':'')+'>'+esc(it.label)+(it.unit?'（'+esc(it.unit)+'）':'')+'</option>'}).join('');ruleStation=st?st.id:'';ruleItem=item.id;for(var i=1;i<=lv;i++)h+=lvCard(i,item.a+(i-1)*item.step,item.b+(i-1)*item.step);return '<h1>告警規則</h1>'+DM+'<div class="card"><div class="bar"><label>測站 <select id="rule-st" aria-label="測站">'+stOpts+'</select></label><label>項目 <select id="rule-item" aria-label="項目">'+itemOpts+'</select></label><span>啟用告警 '+tog(1)+'</span></div><p style="color:var(--mut);margin:0 0 4px">目前規則：'+(st?esc(st.id+'　'+st.n):'尚未選擇測站')+'　'+esc(item.label)+(item.unit?'，單位 '+esc(item.unit):'')+'。以最新一分鐘值判斷：'+(item.low?'低於警報值 a 告警，回到解除值 b 以上才解除。':'超過警報值 a 告警，降到解除值 b 以下才解除。')+'把 <a class="lnk" href="#tags">tag 列表</a>裡的 tag 拖進框中，同一框是 AND，框和框之間是 OR。</p>'+h+'<div class="bar" style="margin-top:12px"><button class="btn o" data-add>＋ 新增等級（最多 5 級）</button><button class="btn" data-toast>儲存規則</button></div></div>'},
+alerts:function(){syncAnalyses();var rows=ALERTS.map(function(a){var job=jobByAlert(a.id);return [a.t,a.st,a.item,a.lv,a.val,ch(a.state,a.tone),a.off,analysisStatusChip(job),analysisAction(a.id)]});return '<h1>告警紀錄</h1>'+DM+'<div class="card"><h3>來源判斷規則</h3><ol class="rules"><li>斷線只記錄設備異常，不做污染來源判斷。</li><li>風速低於 0.3 m/s 時，風向不可靠。風速為 0 且風向為 360，視為無風向。</li><li>有有效風向時，風向是風的來向，來源往上風處找。</li><li>一小時內、港區這種近距離，用測站風向。跨區或較長時間的傳輸，改用 HYSPLIT 回溯軌跡。這份畫面尚未接 HYSPLIT。</li><li>多站一起升高，較像區域傳輸或共同作業。只有告警站升高、上風鄰站正常，較像局部來源。</li><li>本地工廠要先對後台管理的工廠清單：名稱、座標、行業。工廠落在上風扇形內、距離近、污染物對得上，而且鄰站沒有一起升高，才寫高機率為該工廠排放。VOC 偏高時，也要對加油站清單。沒有有效風向時，不能指名工廠或加油站。</li><li>SO2、NOx 較接近燃燒排放；VOC 較接近溶劑或化學品；PM2.5、PM10 要搭配其他項目一起看。</li><li>來源分析在背景執行。按開始分析後，到 AI分析列表或詳細頁看進度，完成後再打開分析內容。</li></ol></div><p style="color:var(--mut)">分析要花時間。同一筆告警只跑一份。</p>'+tbl(['觸發時間','測站','項目','等級','觸發值','狀態','解除時間','分析','操作'],rows)},
+analyses:function(){syncAnalyses();var rows=analysisJobs.map(function(job){var a=alertById(job.alertId)||{},ai=ALERT_AI[job.alertId];return [esc(job.id),esc(a.t||''),esc(a.st||''),esc(a.item||''),analysisStatusChip(job),esc(analysisStepLabel(job)),job.status==='done'&&ai?esc(ai.verdict):'—','<button type="button" class="btn o" data-ai-open="'+job.id+'">'+(job.status==='running'?'看進度':'看結果')+'</button>']});return '<h1>AI分析列表</h1>'+DM+'<p style="color:var(--mut)">每一筆是一次背景分析。正式環境會依序收集讀值、風向、工廠與加油站，必要時再跑 HYSPLIT，最後由 AI 寫結論。這份畫面把等待時間縮短，方便展示。</p>'+(rows.length?tbl(['分析編號','告警時間','測站','項目','狀態','目前步驟','結論','操作'],rows):'<p style="color:var(--mut)">尚未有分析。請先到 <a class="lnk" href="#alerts">告警紀錄</a> 按開始分析。</p>')},
+analysis:function(){syncAnalyses();var job=jobById(analysisPick);if(!job)return '<h1>分析詳細</h1><p>請先從 <a class="lnk" href="#analyses">AI分析列表</a> 選一筆。</p>';var a=alertById(job.alertId)||{},ai=ALERT_AI[job.alertId],note=ANALYSIS_NOTE[job.alertId]||{},secs=Math.max(1,Math.round(jobElapsed(job)/1000)),prelimOn=a.item!=='斷線'&&job.status==='running'&&(job.stepKey==='hysplit'||job.stepKey==='ai');return '<p><a class="lnk" href="#analyses">‹ 回 AI分析列表</a></p><h1>分析詳細</h1>'+DM+'<div class="card"><div class="kv"><div><b>分析編號</b>'+esc(job.id)+'</div><div><b>告警</b>'+esc((a.t||'')+'　'+(a.st||'')+'　'+(a.item||''))+'</div><div><b>狀態</b>'+analysisStatusChip(job)+'</div><div><b>已進行</b>'+secs+' 秒</div></div></div><div class="card"><h3>進度</h3><p style="color:var(--mut);margin:0 0 8px">正式環境這幾步會在背景跑。離開這一頁，分析仍會繼續。</p>'+analysisStepsHtml(job)+'</div>'+(prelimOn?'<div class="card"><h3>近距離初判</h3><p style="margin:0">'+esc(note.prelim)+'</p></div>':'')+(job.status==='done'&&ai?'<div class="card"><h3>分析結果</h3><p style="margin:0 0 8px"><b>'+esc(ai.verdict)+'</b></p><p style="color:var(--mut);margin:0 0 12px">'+esc(ai.brief)+'</p><button type="button" class="btn" data-ai-result="'+job.alertId+'">打開分析內容</button></div>':'<p style="color:var(--mut)">分析完成後，這裡會出現結論與分析內容。</p>')},
+line:function(){var rows=LINE_USERS.map(function(u){return ['<span class="av">'+esc(u.n[0])+'</span>'+esc(u.n),esc(u.m),ch(u.ok?'好友':'封鎖',u.ok?'ok':'bad'),'<button type="button" class="linesw'+(u.on?'':' off')+'" data-line-on="'+esc(u.id)+'" aria-pressed="'+(u.on?'true':'false')+'"><i></i><b>'+(u.on?'啟用':'停用')+'</b></button>',lineTags(u.tags),'<button class="btn o" data-toast>編輯</button>']});return '<h1>LINE 使用者</h1>'+DM+'<div class="bar"><button class="btn o" data-toast>重新載入</button></div>'+tbl(['使用者','負責姓名','狀態','啟用/停用','tag','操作'],rows,'linetbl')},
+schedules:function(){return '<h1>排程清單</h1>'+DM+bar('＋ 新增排程')+tbl(['名稱','內容','時間','對象','建立方式','啟用'],[['FB-GX-001 日報圖表','產生測站圖表','每日 05:00','John Chang',ch('LINE AI','acc'),tog(1)],['全站斷線摘要','所有測站是否斷線','每日 08:00','#值班',ch('LINE AI','acc'),tog(1)],['高雄港日報','PM2.5、PM10 統計','每日 17:00','#高雄',ch('手動',''),tog(1)],['週報','近 7 天告警統計','每週一 09:00','#主管',ch('手動',''),tog(0)]])},
+chat:function(){function row(name,avg,max,unit){return '<tr><td>'+name+'</td><td class="avg">'+avg+'</td><td>'+max+'</td><td class="unit">'+unit+'</td></tr>'}var report='<div class="flexcard"><div class="hd"><h3>報表下載</h3><div class="dt">2026-12-20</div></div><div class="st"><b>關西服務站-E區</b><div class="meta">FB-GX-002</div><div class="meta">新竹縣 關西服務區</div></div><table><thead><tr><th>感測項</th><th>平均</th><th>最大</th><th>單位</th></tr></thead><tbody>'+row('PM2.5','2.5','8.0','µg/m³')+row('PM10','3.7','12.0','µg/m³')+row('VOC','558.1','5688.0','ppb')+row('NOx','1.9','5.0','—')+row('SO₂','44.64','75.00','ppb')+'</tbody></table><div class="done"><span>資料完整度</span><span>99%</span></div><button type="button" class="go" data-chat-dl="report">查看完整報表</button></div>';var csv='<div class="flexcard"><div class="hd"><h3>數據下載</h3><div class="dt">2026-12-17</div></div><div class="st"><b>關西服務站-B區</b><div class="meta">FB-GX-001</div><div class="meta">新竹縣 關西服務區</div></div><div class="done"><span>每分鐘資料</span><span>1,438 筆</span></div><div class="done"><span>資料完整度</span><span>99.9%</span></div><button type="button" class="go" data-chat-dl="csv">數據下載</button></div>';return '<h1>LINE AI 對話</h1>'+DM+'<div class="chat"><div class="b me">每日 5 點，產生 FB-GX-001 的圖表</div><div class="b">我會建立排程：<br>每日 05:00，產生 <b>FB-GX-001</b> 圖表，發送給你。<br>要確認嗎？<small>回覆「確認」或「取消」</small></div><div class="b me">確認</div><div class="b">已建立排程，明天 05:00 開始發送。</div><div class="b me">現在 TIPC-KEL-002 的資訊是否異常？</div><div class="b">TIPC-KEL-002 目前正常。PM2.5 為 14 µg/m³，低於警報值 35；最後資料 1 分鐘前。</div><div class="b me">請給我 FB-GX-002 12-20 報表</div><div class="b cardb">'+report+'</div><div class="b me">請給我 FB-GX-001 CSV 數據</div><div class="b cardb">'+csv+'</div></div>'},
+roles:function(){var y='✓',n='—';function r(a){return a.map(function(x){return '<td style="text-align:center">'+x+'</td>'})}var rows=[['查詢測站','全部','全部','所屬 tag','所屬 tag','—'],['建立排程','任何對象','自己','自己與所屬 tag','自己','—'],['修改告警規則',y,n,'所屬測站',n,n],['管理使用者與 tag',y,n,n,n,n],['接收通知',y,y,y,y,y]];return '<h1>角色與權限</h1>'+DM+'<p style="color:var(--mut)">角色決定能做什麼，tag 決定能看哪些測站、收哪些通知。</p><div class="sc"><table class="tbl"><thead><tr><th>功能</th><th>系統管理員</th><th>主管</th><th>場域負責人</th><th>值班人員</th><th>僅接收通知</th></tr></thead><tbody>'+rows.map(function(w){return '<tr><td>'+w[0]+'</td>'+r(w.slice(1)).join('')+'</tr>'}).join('')+'</tbody></table></div>'},
+users:function(){function u(id,n,role,on){return ['<span class="av">'+n[0]+'</span>'+id,n,ch(role,'acc'),ch(on?'啟用':'停用',on?'ok':''),'<button class="btn o" data-toast>編輯</button>']}return '<h1>使用者</h1>'+DM+'<p style="color:var(--mut)">登入這套系統的帳號。LINE 收通知的人在平台串接管理。</p><div class="bar"><button class="btn" data-toast>＋ 新增使用者</button></div>'+tbl(['帳號','姓名','角色','狀態','操作'],[u('admin','王大明','系統管理員',1),u('lin.mgr','林志明','主管',1),u('chou.site','周美玲','場域負責人',1),u('huang.duty','黃小安','值班人員',0)])},
+logs:function(){return '<h1>LINE 通知紀錄</h1>'+DM+tbl(['時間','類型','對象','內容','結果'],[['12/18 09:12','告警','#值班','TIPC-KHH-003 PM2.5 第 2 級告警',ch('已送達','ok')],['12/18 08:00','排程','#值班','全站斷線摘要',ch('已送達','ok')],['12/18 05:00','排程','John Chang','FB-GX-001 日報圖表',ch('已送達','ok')],['12/17 22:41','解除','#值班','TIPC-KEL-002 PM10 已解除',ch('已送達','ok')],['12/17 17:00','排程','#高雄','高雄港日報',ch('失敗，重試 2 次','bad')]])},
+aqi:function(){return mapShell('aqi')},
+wind:function(){return mapShell('wind')},
+'aqi-box':function(){return mapShell('aqi')},
+'wind-box':function(){return mapShell('wind')}
+};
+function drawList(){var k=q.toLowerCase(),f=S.filter(function(s){return (s.id+' '+s.n+' '+s.f+' '+(s.county||'')+' '+powerLabel(s.id)).toLowerCase().indexOf(k)>-1}),pc=Math.max(1,Math.ceil(f.length/PAGE));if(pg>=pc)pg=0;
+var rows=f.slice(pg*PAGE,pg*PAGE+PAGE).map(function(s){return [esc(s.id),esc(s.n),esc(s.county),esc(s.f),powerChip(s.id),esc(clipTime(s.updated,16)),'<button type="button" class="btn o" data-go="'+S.indexOf(s)+'">詳細</button>']});
+var p='<div class="pager"><span>共 '+f.length+' 站</span>';for(var i=0;i<pc;i++)p+='<button class="pg'+(i===pg?' on':'')+'" data-pg="'+i+'">'+(i+1)+'</button>';
+$('#lst').innerHTML=tbl(['測站編號','名稱','縣市','場域','供電型態','最後更新','操作'],rows)+p+'</div>'}
+function drawFactories(){var k=fq.toLowerCase(),f=FACTORIES.filter(function(row){if(fcounty&&row.county!==fcounty)return false;return (row.name+' '+row.industry+' '+row.address+' '+row.emsno+' '+row.facno+' '+row.station+' '+row.stationName+' '+row.county+' '+row.township).toLowerCase().indexOf(k)>-1}),pc=Math.max(1,Math.ceil(f.length/PAGE));if(fpg>=pc)fpg=0;if(fpg<0)fpg=0;
+var rows=f.slice(fpg*PAGE,fpg*PAGE+PAGE).map(function(row){return [esc(row.name),esc(row.industry||'—'),esc(row.county+' '+row.township),esc(row.address),esc(row.station)+'<br><span style="color:var(--mut)">'+esc(row.stationName)+'</span>',fmtDist(row.dist),esc(row.emsno),esc(row.facno||'—')]});
+var p='<div class="pager"><span>共 '+f.length+' 筆</span><button type="button" class="pg" data-fpg="'+(fpg-1)+'"'+(fpg<=0?' disabled':'')+'>上一頁</button><span>'+(fpg+1)+' / '+pc+'</span><button type="button" class="pg" data-fpg="'+(fpg+1)+'"'+(fpg>=pc-1?' disabled':'')+'>下一頁</button></div>';
+$('#flst').innerHTML=(rows.length?tbl(['事業名稱','行業','縣市','地址','最近測站','距離','管制編號','工廠登記證'],rows):'<p style="color:var(--mut)">沒有符合的工廠。</p>')+p}
+function drawGas(){var k=gq.toLowerCase(),f=GAS.filter(function(row){if(gcounty&&row.county!==gcounty)return false;return (row.name+' '+row.industry+' '+row.address+' '+row.emsno+' '+row.station+' '+row.stationName+' '+row.county+' '+row.township).toLowerCase().indexOf(k)>-1}),pc=Math.max(1,Math.ceil(f.length/PAGE));if(gpg>=pc)gpg=0;if(gpg<0)gpg=0;
+var rows=f.slice(gpg*PAGE,gpg*PAGE+PAGE).map(function(row){return [esc(row.name),esc(row.industry||'—'),esc(row.county+' '+row.township),esc(row.address),esc(row.station)+'<br><span style="color:var(--mut)">'+esc(row.stationName)+'</span>',fmtDist(row.dist),esc(row.emsno)]});
+var p='<div class="pager"><span>共 '+f.length+' 筆</span><button type="button" class="pg" data-gpg="'+(gpg-1)+'"'+(gpg<=0?' disabled':'')+'>上一頁</button><span>'+(gpg+1)+' / '+pc+'</span><button type="button" class="pg" data-gpg="'+(gpg+1)+'"'+(gpg>=pc-1?' disabled':'')+'>下一頁</button></div>';
+$('#glst').innerHTML=(rows.length?tbl(['事業名稱','行業','縣市','地址','最近測站','距離','管制編號'],rows):'<p style="color:var(--mut)">沒有符合的加油站。</p>')+p}
+var SESSION=(Math.floor(Math.random()*1e9)^Date.now())>>>0;
+var SAMPLE={pm2_5:10.25,pm10:15.38,voc:450,nox:0,so2:1,no:2,no2:3,PID:4,temperature:36.87,humidity:65.11,wind_speed:1.92,wind_direct:260,volt:5872,rssi:-51};
+var READS=[{code:'pm2_5',label:'PM2.5',unit:'µg/m³',digits:2,lo:6,hi:22},{code:'pm10',label:'PM10',unit:'µg/m³',digits:2,lo:8,hi:40},{code:'voc',label:'VOC',unit:'ppb',digits:0,lo:40,hi:480},{code:'PID',label:'PID',unit:'ppb',digits:0,lo:0,hi:30},{code:'so2',label:'SO2',unit:'ppb',digits:0,lo:0,hi:12},{code:'no',label:'NO',unit:'ppb',digits:0,lo:0,hi:15},{code:'no2',label:'NO2',unit:'ppb',digits:0,lo:1,hi:25},{code:'nox',label:'NOx',unit:'',digits:0,lo:0,hi:20},{code:'temperature',label:'溫度',unit:'℃',digits:2,lo:18,hi:36},{code:'humidity',label:'濕度',unit:'%',digits:2,lo:45,hi:90},{code:'wind_speed',label:'風速',unit:'m/sec',digits:2,lo:0,hi:8},{code:'wind_direct',label:'風向',unit:'degrees',digits:0,lo:0,hi:359},{code:'volt',label:'電壓',unit:'mV',digits:0,lo:5400,hi:8300},{code:'rssi',label:'訊號',unit:'dBm',digits:0,lo:-90,hi:-45}];
+var METRICS={pm2_5:{label:'PM2.5',unit:'µg/m³',alarm:35},pm10:{label:'PM10',unit:'µg/m³',alarm:100},no2:{label:'NO2',unit:'ppb',alarm:100},so2:{label:'SO2',unit:'ppb',alarm:75},voc:{label:'VOC',unit:'ppb',alarm:null},no:{label:'NO',unit:'ppb',alarm:null},nox:{label:'NOx',unit:'未標示',alarm:null}};
+var ALARMS=[{code:'pm2_5',label:'PM2.5',value:35,unit:'µg/m³'},{code:'pm10',label:'PM10',value:100,unit:'µg/m³'},{code:'no2',label:'NO2',value:100,unit:'ppb'},{code:'so2',label:'SO2',value:75,unit:'ppb'}];
+var DEVICES=[{id:'aq-pro',brand:'品牌A',model:'AQ-Pro 3'},{id:'aq-lite',brand:'品牌A',model:'AQ-Lite'},{id:'envbox',brand:'品牌F',model:'EnvBox 5'},{id:'gx100',brand:'品牌G',model:'GX-100'}];
+var PRODUCTS=[{id:'pm210',brand:'品牌B',model:'PM-210',codes:['pm2_5','pm10']},{id:'no2',brand:'品牌C',model:'GX-NO2',codes:['no2']},{id:'no',brand:'品牌C',model:'GX-NO',codes:['no']},{id:'nox',brand:'品牌C',model:'GX-NOX',codes:['nox']},{id:'so2',brand:'品牌C',model:'GX-SO2',codes:['so2']},{id:'pid',brand:'品牌E',model:'PID-10',codes:['voc','PID']},{id:'ws',brand:'品牌D',model:'WS-30',codes:['wind_speed','wind_direct']},{id:'th',brand:'品牌D',model:'TH-12',codes:['temperature','humidity']},{id:'box',brand:'內建',model:'—',codes:['volt','rssi']}];
+var LABELS={pm2_5:'PM2.5',pm10:'PM10',voc:'VOC',PID:'PID',so2:'SO2',no:'NO',no2:'NO2',nox:'NOx',temperature:'溫度',humidity:'濕度',wind_speed:'風速',wind_direct:'風向',volt:'電壓',rssi:'訊號'};
+var GEAR={};try{GEAR=JSON.parse(localStorage.getItem('air-demo-gear')||'{}')||{}}catch(e){GEAR={}}
+function readGear(id){var g=GEAR[id];if(!g||!g.products)g={device:(g&&g.device)||'aq-pro',products:PRODUCTS.map(function(p){return p.id}),power:(g&&g.power)||''};if(g.power!=='grid'&&g.power!=='solar'&&g.power!=='battery')g.power='';return g}
+function powerLabel(id){var p=readGear(id).power;if(p==='solar')return '太陽能';if(p==='grid')return '供電';if(p==='battery')return '電池';return '尚未設定'}
+function powerChip(id){var p=readGear(id).power;if(p==='solar')return ch('太陽能','warn');if(p==='grid')return ch('供電','acc');if(p==='battery')return ch('電池','ok');return ch('尚未設定','')}
+function saveGear(){try{localStorage.setItem('air-demo-gear',JSON.stringify(GEAR))}catch(e){}}
+function codesOf(g){var list=[];PRODUCTS.forEach(function(p){if(g.products.indexOf(p.id)>-1)list=list.concat(p.codes)});return list}
+function productOf(code){for(var i=0;i<PRODUCTS.length;i++)if(PRODUCTS[i].codes.indexOf(code)>-1)return PRODUCTS[i];return null}
+function deviceOf(id){for(var i=0;i<DEVICES.length;i++)if(DEVICES[i].id===id)return DEVICES[i];return DEVICES[0]}
+function stationCard(s){var g=readGear(s.id),dev=deviceOf(g.device),xy=fmtCoord(s.lat)+','+fmtCoord(s.lon),map='https://www.google.com/maps?q='+encodeURIComponent(xy);
+var rows=codesOf(g).map(function(code){var p=productOf(code);return [esc(LABELS[code]||code),'<code>'+esc(code)+'</code>',esc(p?p.brand:''),esc(p?p.model:'')]});
+return '<div class="card"><div class="bar" style="justify-content:flex-end"><button type="button" class="btn o" data-edit>編輯</button></div><div class="kv"><div><b>縣市</b>'+esc(s.county)+'</div><div><b>場域</b>'+esc(s.f)+'</div><div><b>座標</b><a class="lnk" href="'+map+'" target="_blank" rel="noopener">'+esc(xy)+'</a></div><div><b>最後更新</b>'+esc(clipTime(s.updated,19))+'</div><div><b>建檔時間</b>'+esc(clipTime(s.created,19))+'</div><div><b>感測器</b>'+esc(dev.brand+'｜'+dev.model)+'</div><div><b>供電型態</b>'+powerChip(s.id)+'</div></div><h3 style="margin-top:14px">此站 Sensor</h3>'+(rows.length?tbl(['項目','Sensor','品牌','型號'],rows):'<p style="color:var(--mut)">此站尚未選擇 Sensor。</p>')+'</div>'}
+function closeStationModal(){var m=$('#editmodal');if(m)m.remove()}
+function closeCsvModal(){var m=$('#csvmodal');if(m)m.remove()}
+function closeAiModal(){var m=$('#aimodal');if(m)m.remove()}
+function openAiModal(id){var a=ALERT_AI[id],job=jobByAlert(id);if(!a)return;if(!job||job.status!=='done'){toast('分析完成後才能打開分析內容');return}closeAiModal();var row=alertById(id);var el=document.createElement('div');el.id='aimodal';el.className='modal';el.innerHTML='<div class="sheet"><div class="bar" style="justify-content:space-between"><h3>AI分析內容</h3><button type="button" class="btn o" data-ai-close aria-label="關閉">✕</button></div><p style="color:var(--mut);margin:8px 0">'+(row?esc(row.t+'　'+row.st+'　'+row.item):'')+'</p><p style="margin:0"><b>'+esc(a.verdict)+'</b></p><div class="aiwrite">'+esc(a.text)+'</div><div class="bar" style="margin-top:12px"><button type="button" class="btn o" data-ai-close>關閉</button></div></div>';document.body.appendChild(el)}
+function csvSensors(){return READS.filter(function(r){return r.code!=='volt'&&r.code!=='rssi'})}
+function openCsvModal(){if($('#csvmodal'))return;var stations=S.map(function(s){return '<label data-csv-row="'+(esc(s.id)+' '+esc(s.n)+' '+esc(s.county)+' '+esc(s.f)).toLowerCase()+'"><input type="checkbox" data-csv-st="'+esc(s.id)+'"> '+esc(s.id)+'　'+esc(s.n)+' <span style="color:var(--mut)">'+esc(s.county)+'</span></label>'}).join('');var sensors=csvSensors().map(function(r){return '<label><input type="checkbox" data-csv-sensor="'+esc(r.code)+'" checked> '+esc(r.label)+' <span style="color:var(--mut)">'+esc(r.code)+'</span></label>'}).join('');var el=document.createElement('div');el.id='csvmodal';el.className='modal';el.innerHTML='<form class="sheet" id="csvform"><div class="bar" style="justify-content:space-between"><h3>下載 CSV</h3><button type="button" class="btn o" data-csv-cancel aria-label="關閉">✕</button></div><div class="csvbody"><div class="csvsec"><h4>測站</h4><div class="pickhead"><label><input type="checkbox" data-csv-all-st> 全選</label><input type="text" id="csv-q" placeholder="搜尋測站編號、名稱或縣市" aria-label="搜尋測站"></div><div class="picklist" id="csv-stations">'+stations+'</div></div><div class="fields"><label>開始日期<input id="csv-from" type="date" value="2026-12-17"></label><label>結束日期<input id="csv-to" type="date" value="2026-12-17"></label></div><div class="csvsec"><h4>Sensor</h4><div class="pickhead"><label><input type="checkbox" data-csv-all-sensor checked> 全選</label></div><div class="checks">'+sensors+'</div></div></div><div class="bar" style="margin-top:12px"><button class="btn" type="submit">下載</button><button type="button" class="btn o" data-csv-cancel>取消</button></div></form>';document.body.appendChild(el)}
+function submitCsvModal(){var stations=[],sensors=[],from=$('#csv-from')&&$('#csv-from').value,to=$('#csv-to')&&$('#csv-to').value;document.querySelectorAll('#csvform [data-csv-st]').forEach(function(box){if(box.checked)stations.push(box.getAttribute('data-csv-st'))});document.querySelectorAll('#csvform [data-csv-sensor]').forEach(function(box){if(box.checked)sensors.push(box.getAttribute('data-csv-sensor'))});if(!stations.length){toast('請選擇測站');return}if(!from||!to){toast('請選擇日期');return}if(to<from){toast('結束日期不能早於開始日期');return}if(!sensors.length){toast('請選擇 Sensor');return}toast('示意畫面：CSV 下載尚未接上')}
+function openStationModal(){if($('#editmodal')||!sel)return;var s=sel,g=readGear(s.id);
+var opts=DEVICES.map(function(d){return '<option value="'+d.id+'"'+(d.id===g.device?' selected':'')+'>'+esc(d.brand+'｜'+d.model)+'</option>'}).join('');
+var boxes=PRODUCTS.map(function(p){var on=g.products.indexOf(p.id)>-1;return '<label><input type="checkbox" data-prod="'+p.id+'"'+(on?' checked':'')+'> '+esc(p.brand+'｜'+p.model)+' <span style="color:var(--mut)">'+esc(p.codes.join('、'))+'</span></label>'}).join('');
+var power=g.power||'',powerOpts='<option value=""'+(power?'':' selected')+'>尚未設定</option><option value="grid"'+(power==='grid'?' selected':'')+'>供電</option><option value="solar"'+(power==='solar'?' selected':'')+'>太陽能</option><option value="battery"'+(power==='battery'?' selected':'')+'>電池</option>';
+var el=document.createElement('div');el.id='editmodal';el.className='modal';el.innerHTML='<form class="sheet" id="editform"><div class="bar" style="justify-content:space-between"><h3>編輯測站</h3><button type="button" class="btn o" data-cancel aria-label="關閉">✕</button></div><div class="fields"><label>名稱<input id="st-name" value="'+esc(s.n)+'"></label><label>縣市<input id="st-county" value="'+esc(s.county)+'"></label><label>場域<input id="st-site" value="'+esc(s.f)+'"></label><label>緯度<input id="st-lat" inputmode="decimal" value="'+esc(fmtCoord(s.lat))+'"></label><label>經度<input id="st-lon" inputmode="decimal" value="'+esc(fmtCoord(s.lon))+'"></label><label>感測器<select id="dev">'+opts+'</select></label><label>供電型態<select id="st-power">'+powerOpts+'</select></label></div><p style="color:var(--mut);margin:0 0 8px">供電型態在後台設定。資料庫目前沒有這個欄位，這份畫面先存在本機。</p><p style="color:var(--mut);margin:0 0 8px">勾選這個站要使用的 Sensor。</p><div class="checks">'+boxes+'</div><div class="bar" style="margin-top:12px"><button class="btn" type="submit">儲存</button><button type="button" class="btn o" data-cancel>取消</button></div></form>';
+document.body.appendChild(el);var name=$('#st-name');if(name)name.focus()}
+function saveStationModal(){if(!sel)return;var lat=parseFloat($('#st-lat').value),lon=parseFloat($('#st-lon').value);if(!(isFinite(lat)&&lat>=-90&&lat<=90&&isFinite(lon)&&lon>=-180&&lon<=180)){toast('座標請填十進位的緯度與經度');return}var picked=[];document.querySelectorAll('#editform [data-prod]').forEach(function(box){if(box.checked)picked.push(box.getAttribute('data-prod'))});var power=($('#st-power')&&$('#st-power').value)||'';if(power!=='grid'&&power!=='solar'&&power!=='battery')power='';sel.n=($('#st-name').value||'').trim()||sel.n;sel.county=($('#st-county').value||'').trim();sel.f=($('#st-site').value||'').trim();sel.lat=lat;sel.lon=lon;GEAR[sel.id]={device:($('#dev')&&$('#dev').value)||'aq-pro',products:picked,power:power};saveGear();closeStationModal();toast('已更新此站');render()}
+function stable(s){var h=2166136261;s=String(s);for(var i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return h>>>0}
+function mix(s){return stable(String(SESSION)+'|'+s)}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+function readSpec(code){for(var i=0;i<READS.length;i++)if(READS[i].code===code)return READS[i];return null}
+function latestOf(id,code){if(id==='TIPC-KEL-001'&&Object.prototype.hasOwnProperty.call(SAMPLE,code))return SAMPLE[code];var spec=readSpec(code);if(!spec)return 0;var rnd=mulberry32(stable(id+'|'+code)),v=spec.lo+rnd()*(spec.hi-spec.lo),m=Math.pow(10,spec.digits);return Math.round(v*m)/m}
+function fmtReading(code,v){var spec=readSpec(code);return Number(v).toFixed(spec?spec.digits:1)}
+function shownLatest(code){var rg=$('#rng')?$('#rng').value:'day';var arr=seriesCache[sel.id+'|'+code+'|'+rg];if(arr&&arr.length)return arr[arr.length-1];return latestOf(sel.id,code)}
+function seriesFor(id,key,range){var ck=id+'|'+key+'|'+range;if(!seriesCache[ck])seriesCache[ck]=makeSeries(id,key,range);return seriesCache[ck]}
+function alarmRows(){var have=codesOf(readGear(sel.id));return ALARMS.filter(function(a){return have.indexOf(a.code)>-1}).map(function(a){var v=shownLatest(a.code),over=v>a.value;return [esc(a.label),esc(a.value+' '+a.unit),'<span id="av-'+a.code+'">'+esc(fmtReading(a.code,v)+' '+a.unit)+'</span>','<span id="as-'+a.code+'">'+ch(over?'超過':'未超過',over?'bad':'ok')+'</span>']})}
+function makeSeries(id,key,range){var spec=METRICS[key],n=range==='day'?240:(range==='w'?336:360),rnd=mulberry32(mix(id+'|'+key+'|'+range)),latest=latestOf(id,key),out=[];
+for(var i=0;i<n;i++){var t=i/(n-1),wave=range==='day'?(0.15*Math.sin(t*Math.PI*2)+0.55*Math.exp(-Math.pow((t-0.18)/0.12,2))-0.75*Math.exp(-Math.pow((t-0.48)/0.1,2))+0.7*Math.exp(-Math.pow((t-0.74)/0.07,2))-0.45*Math.exp(-Math.pow((t-0.93)/0.07,2))):Math.sin(t*Math.PI*(range==='w'?5:9)+0.4);
+var v=latest===0?Math.abs((rnd()-0.5)*0.6):latest*(0.82+0.28*wave)+(rnd()-0.5)*Math.max(Math.abs(latest),1)*0.08;if(spec.alarm!=null)v=Math.min(v,spec.alarm*0.72);out.push(Math.max(0,v))}
+if(spec.alarm==null||latest<spec.alarm)out[out.length-1]=Math.max(0,latest);return out}
+function pct(a,p){var s=a.filter(function(v){return v!=null}).sort(function(x,y){return x-y});if(!s.length)return 0;var i=(s.length-1)*p,l=Math.floor(i);return s[l]+(s[Math.ceil(i)]-s[l])*(i-l)}
+function fmt1(v){return (Math.round(v*10)/10).toFixed(1)}
+function draw(pop){if(!$('#sel')||!METRICS[$('#sel').value])return;var W=860,H=300,L=48,Rr=92,T=16,B=28,k=$('#sel').value,rg=$('#rng').value,spec=METRICS[k],d=seriesFor(sel.id,k,rg);
+var nums=d.filter(function(v){return v!=null}),p50=pct(d,.5),p95=pct(d,.95),p99=pct(d,.99),lm=spec.alarm,top=nums.concat([p99]);if(lm!=null)top.push(lm);var mx=Math.max.apply(null,top)*1.08;if(!(mx>0))mx=1;
+var X=function(i){return L+i*(W-L-Rr)/(d.length-1)},Y=function(v){return T+(H-T-B)*(1-v/mx)},s='',used=[];
+for(var g=0;g<=4;g++){var y=Y(mx*g/4);s+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+y+'" y2="'+y+'" stroke="#243b48"/><text x="'+(L-8)+'" y="'+(y+4)+'" text-anchor="end" font-size="12" fill="#8aa0ab">'+Math.round(mx*g/4)+'</text>'}
+var labels=rg==='day'?['00:00','06:00','12:00','18:00','24:00']:rg==='w'?['7 天前','5 天前','3 天前','1 天前','現在']:['30 天前','22 天前','15 天前','7 天前','現在'];
+labels.forEach(function(t,j){s+='<text x="'+(L+j*(W-L-Rr)/4)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="#8aa0ab">'+t+'</text>'});
+function ly(y){var y2=Math.max(14,y);for(var n=0;n<8;n++){var hit=false;for(var u=0;u<used.length;u++)if(Math.abs(used[u]-y2)<14)hit=true;if(!hit)break;y2-=14}used.push(y2);return y2}
+function ln(v,c,t,da){var y=Y(v),yy=ly(y-4);return '<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+y+'" y2="'+y+'" stroke="'+c+'" stroke-width="1.4"'+(da?' stroke-dasharray="'+da+'"':'')+'/><text x="'+(W-10)+'" y="'+yy+'" text-anchor="end" font-size="12" fill="'+c+'">'+t+' '+fmt1(v)+'</text>'}
+if(lm!=null&&$('#cal').checked)s+=ln(lm,'#e23d3d','警報','');if($('#c99').checked)s+=ln(p99,'#e879f9','P99','5 4');if($('#c95').checked)s+=ln(p95,'#e8a317','P95','5 4');if($('#c50').checked)s+=ln(p50,'#9aa8b5','P50','5 4');
+var cur=[];d.forEach(function(v,i){if(v==null){if(cur.length){s+='<polyline points="'+cur.join(' ')+'" fill="none" stroke="#3dcec4" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>';cur=[]}}else cur.push(X(i).toFixed(1)+','+Y(v).toFixed(1))});
+if(cur.length)s+='<polyline points="'+cur.join(' ')+'" fill="none" stroke="#3dcec4" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>';
+var last=d[d.length-1];if(last!=null){var cx=X(d.length-1).toFixed(1),cy=Y(last).toFixed(1);s+='<circle cx="'+cx+'" cy="'+cy+'" r="5" fill="none" stroke="#7dffe8" stroke-width="2"><animate attributeName="r" from="5" to="20" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" from="0.9" to="0" dur="1.4s" repeatCount="indefinite"/></circle><circle cx="'+cx+'" cy="'+cy+'" r="4" fill="#e8fffb" stroke="#3dcec4" stroke-width="2"><animate attributeName="r" values="3;5.5;3" dur="1.4s" repeatCount="indefinite"/></circle>'}
+$('#svg').innerHTML=s;var samples=nums.length,note='視窗維持 '+samples+' 點。新的一筆從右側進入，P50、P95、P99 會跟著重算。';if(lm==null)note+=' 此項目沒有示意警報值，圖上不畫紅線。';if($('#cnote'))$('#cnote').textContent=note;
+ALARMS.forEach(function(a){var cell=document.getElementById('av-'+a.code),tag=document.getElementById('as-'+a.code);if(!cell)return;var v=a.code===k?last:shownLatest(a.code),over=v>a.value;cell.textContent=fmtReading(a.code,v)+' '+a.unit;if(pop&&a.code===k){cell.classList.remove('flash');void cell.offsetWidth;cell.classList.add('flash')}if(tag)tag.innerHTML=ch(over?'超過':'未超過',over?'bad':'ok')})}
+function stopLive(){if(liveTimer){clearInterval(liveTimer);liveTimer=null}}
+function pushTick(){if(!$('#sel')||!METRICS[$('#sel').value])return;var k=$('#sel').value,rg=$('#rng').value,arr=seriesFor(sel.id,k,rg),spec=METRICS[k],prev=arr[arr.length-1],span=Math.max(Math.abs(prev),1),v=prev+(Math.random()-0.48)*span*0.12;if(spec.alarm!=null)v=Math.min(v,spec.alarm*0.72);arr.shift();arr.push(Math.max(0,v));draw(true)}
+function startLive(){stopLive();liveElapsed=0;var tick=$('#tick');if(tick)tick.textContent='下一筆 5 秒';if(!$('#sel')||!METRICS[$('#sel').value])return;liveTimer=setInterval(function(){liveElapsed+=1;if(liveElapsed%5===0)pushTick();var left=5-(liveElapsed%5);if(!left)left=5;var el=$('#tick');if(el)el.textContent='下一筆 '+left+' 秒'},1000)}
+function toast(msg){var o=$('#toast');o.textContent=msg||'示意畫面：此按鈕尚未接上功能';o.style.display='block';setTimeout(function(){o.style.display='none'},1800)}
+var mapObj=null,mapLayer=null,mapMode='aqi',mapSpan=(window.MAP1217&&MAP1217.span)||24,mapSpeed=10,SPEEDS=[1,2,5,10,30,60];
+var mapHour={aqi:-1,wind:mapSpan>24?13*60:((window.MAP1217&&MAP1217.windHour!=null)?MAP1217.windHour:13)};
+var FITS={tw:[[21.85,119.95],[25.4,122.1]],khh:[[22.50,120.26],[22.64,120.36]],kel:[[25.12,121.72],[25.17,121.78]],tpe:[[25.145,121.38],[25.17,121.41]],hsz:[[24.795,121.185],[24.808,121.202]]};
+function mapAvg(arr){var n=0,s=0;for(var i=0;i<arr.length;i++)if(arr[i]!=null){s+=arr[i];n++}return n?s/n:null}
+function hourVal(arr,h){if(!arr)return null;return h<0?mapAvg(arr):arr[h]}
+var aqMetric='pm',aqShape='point',hideDots=false,hideLines=false,blendField=false,showWind=false,showFactory=false,showGas=false,REACH_M=1200,mapField=null,mapWind=null,mapFactory=null,mapGas=null;
+var AQ=[
+{id:'pm',label:'PM2.5',unit:'µg/m³',key:'pm',bands:[[15.4,'良好','#3ddc84'],[35.4,'普通','#f6d365'],[54.4,'敏感族群','#f6ad55'],[150.4,'不健康','#f07167'],[1e9,'非常不健康','#c084fc']],depth:[[0,'#e7f6ec'],[15.4,'#5aaa74'],[35.4,'#c4921a'],[54.4,'#a85a16'],[150.4,'#7a241e'],[220,'#3d102e']]},
+{id:'pm10',label:'PM10',unit:'µg/m³',key:'pm10',bands:[[54,'良好','#3ddc84'],[125,'普通','#f6d365'],[254,'敏感族群','#f6ad55'],[1e9,'不健康','#f07167']],depth:[[0,'#e7f6ec'],[54,'#5aaa74'],[125,'#c4921a'],[254,'#a85a16'],[360,'#6e1e1a']]},
+{id:'nox',label:'NOx',unit:'未標示',key:'nox',bands:[[2,'低','#3ddc84'],[5,'普通','#f6d365'],[50,'偏高','#f6ad55'],[1e9,'異常','#f07167']],depth:[[0,'#e7f6ec'],[2,'#5aaa74'],[5,'#c4921a'],[50,'#a85a16'],[120,'#6e1e1a']]},
+{id:'voc',label:'VOC',unit:'ppb',key:'voc',bands:[[800,'低','#3ddc84'],[1500,'普通','#f6d365'],[3000,'偏高','#f6ad55'],[1e9,'高','#f07167']],depth:[[0,'#e7f6ec'],[800,'#5aaa74'],[1500,'#c4921a'],[3000,'#a85a16'],[4500,'#6e1e1a']]},
+{id:'so2',label:'SO2',unit:'ppb',key:'so2',bands:[[35,'低','#3ddc84'],[75,'普通','#f6d365'],[150,'偏高','#f6ad55'],[1e9,'高','#f07167']],depth:[[0,'#e7f6ec'],[35,'#5aaa74'],[75,'#c4921a'],[150,'#a85a16'],[240,'#6e1e1a']]}
+];
+function aqSpec(){for(var i=0;i<AQ.length;i++)if(AQ[i].id===aqMetric)return AQ[i];return AQ[0]}
+function rangeNote(){return blendField?'交界附近顏色漸漸過渡，各站周圍仍是自己的濃度。濃度越高顏色越深。離站較遠留白。':'半徑內有其他測站時，範圍停在兩站中間的交界。濃度越高顏色越深。離站較遠留白。'}
+function windOn(){return mapMode==='wind'||(mapMode==='aqi'&&showWind)}
+function sourceNote(){var t='';if(showFactory)t+=' 橘色方點是測站 5 公里內、目前空污列管的工廠。';if(showGas)t+=' 藍色圓點是測站 5 公里內、目前空污列管的加油站。';return t}
+function aqiNote(){var base=aqShape==='range'?rangeNote():'圓點顏色跟上方選的項目走。測站集中在高雄、基隆、新北與新竹。';if(showWind)base+=' 風向流線疊在圖上，指向風吹去的方向。';return base+sourceNote()}
+function windNote(){return '流線是依附近測站推測的區域風場，指向風吹去的方向。箭頭是測站實測。沒有測站的地方留白。'+sourceNote()}
+function factoryBtn(){return '<button type="button" class="btn o'+(showFactory?' on':'')+'" data-factory>工廠</button><button type="button" class="btn o'+(showGas?' on':'')+'" data-gas>加油站</button>'}
+function bandOf(spec,v){if(v==null)return {name:'無資料',color:'#8aa0ab'};for(var i=0;i<spec.bands.length;i++)if(v<=spec.bands[i][0])return {name:spec.bands[i][1],color:spec.bands[i][2]};var last=spec.bands[spec.bands.length-1];return {name:last[1],color:last[2]}}
+function fmtAq(spec,v){if(v==null)return '—';var n=v>=100?v.toFixed(0):v.toFixed(1);return n+' '+spec.unit+' · '+bandOf(spec,v).name}
+function compass(deg){var d=['北','北北東','東北','東北東','東','東南東','東南','南南東','南','南南西','西南','西南西','西','西北西','西北','北北西'];return d[Math.round((((deg%360)+360)%360)/22.5)%16]}
+function beaufort(ms){var t=[0.3,1.6,3.4,5.5,8,10.8,13.9,17.2,20.8,24.5,28.5,32.7],i=0;while(i<t.length&&ms>=t[i])i++;return i}
+function windOf(s,h){if(h<0){var u=mapAvg(s.u.map(function(v,i){return s.nw[i]>0?v:null})),v=mapAvg(s.v.map(function(v,i){return s.nw[i]>0?v:null}));if(u==null||v==null)return {spd:mapAvg(s.spd)||0,u:null,v:null};return {spd:Math.sqrt(u*u+v*v),u:u,v:v}}if(!s.nw[h]||s.u[h]==null||s.v[h]==null)return {spd:s.spd[h]||0,u:null,v:null};return {spd:s.spd[h],u:s.u[h],v:s.v[h]}}
+function mapShell(mode){var title=mode==='wind'?'風向':'空氣品質',note=mode==='wind'?windNote():aqiNote();var picks=mode==='aqi'?'<div class="mapcard aqpick">'+AQ.map(function(a){return '<button type="button" class="btn o'+(a.id===aqMetric?' on':'')+'" data-aq="'+a.id+'">'+a.label+'</button>'}).join('')+'<button type="button" class="btn o'+(showWind?' on':'')+'" data-wind>風向</button>'+factoryBtn()+'</div><div class="mapcard aqpick"><button type="button" class="btn o'+(aqShape==='point'?' on':'')+'" data-shape="point">單點</button><button type="button" class="btn o'+(aqShape==='range'?' on':'')+'" data-shape="range">範圍</button><button type="button" class="btn o'+(hideDots?' on':'')+'" data-dots style="'+(aqShape==='range'?'':'display:none')+'">'+(hideDots?'顯示點位':'隱藏點位')+'</button><button type="button" class="btn o'+(hideLines?' on':'')+'" data-lines style="'+(aqShape==='range'?'':'display:none')+'">'+(hideLines?'顯示線':'隱藏線')+'</button><button type="button" class="btn o'+(blendField?' on':'')+'" data-blend style="'+(aqShape==='range'?'':'display:none')+'">漸漸變色</button></div>':'<div class="mapcard aqpick">'+factoryBtn()+'</div>';var mbOn=/box$/.test(location.hash.slice(1)||'');var mbForm=!mbOn?'':(mapboxToken()?'<div class="mapcard"><button type="button" class="btn o" data-mbtoken>更換 token</button></div>':'<form class="mapcard" id="mbform"><b>Mapbox token</b><span>貼上 pk. 開頭的 token，只留在這台瀏覽器。</span><input id="mbtoken" type="password" autocomplete="off" placeholder="pk." aria-label="Mapbox token"><button class="btn" type="submit">套用</button></form>');return '<div class="mapstage"><div id="map"></div><div class="maptop">'+toneBar()+'<div class="mapcard"><b>'+title+'</b><span>2026-12-17 · 100 站 · '+(mapSpan>24?'每分鐘':'每小時')+' · 台灣時間 · '+(/box$/.test(location.hash.slice(1)||'')?'Mapbox':'Esri')+'</span><p id="mnote">'+note+'</p></div>'+picks+mbForm+'<div class="mapcard jumps"><button type="button" class="btn o" data-fit="tw">全台</button><button type="button" class="btn o" data-fit="khh">高雄</button><button type="button" class="btn o" data-fit="kel">基隆</button><button type="button" class="btn o" data-fit="tpe">新北</button><button type="button" class="btn o" data-fit="hsz">新竹</button></div></div><div class="maplegend mapcard" id="mlegend"></div><div class="mapdock mapcard"><button type="button" class="mapplay" id="mplay" data-play aria-label="播放">▶</button><select id="mspeed" aria-label="播放速度" title="1× 是每秒走 1 分鐘">'+SPEEDS.map(function(n){return '<option value="'+n+'"'+(n===mapSpeed?' selected':'')+'>'+n+'×</option>'}).join('')+'</select><b id="mlabel">全日平均</b><input id="mhour" type="range" min="-1" max="'+(mapSpan-1)+'" step="1" value="-1" aria-label="時間"></div></div>'}
+function legendHtml(mode){if(mode==='wind')return '<div class="lg">流線 · 區域推測</div><div class="lg"><i class="sw" style="background:#8aa0ab"></i>無風</div><div class="lg"><i class="sw" style="background:#7dffe8"></i>0.3–2 m/s</div><div class="lg"><i class="sw" style="background:#f6d365"></i>2–5 m/s</div><div class="lg"><i class="sw" style="background:#f6ad55"></i>5 m/s 以上</div>'+(showFactory?'<div class="lg"><i class="sw" style="background:#f6ad55;border-radius:1px"></i>工廠</div>':'')+(showGas?'<div class="lg"><i class="sw" style="background:#5b8def"></i>加油站</div>':'')+'<div id="mstat"></div>';var spec=aqSpec(),html='<div class="lg">濃度越高越深</div>';spec.bands.forEach(function(b,i){var col=spec.depth[Math.min(i+1,spec.depth.length-1)][1];html+='<div class="lg"><i class="sw" style="background:'+col+'"></i>'+b[1]+(b[0]<1e8?' ≤'+b[0]:'')+'</div>'});if(showWind)html+='<div class="lg">風向流線 · 區域推測</div>';if(showFactory)html+='<div class="lg"><i class="sw" style="background:#f6ad55;border-radius:1px"></i>工廠</div>';if(showGas)html+='<div class="lg"><i class="sw" style="background:#5b8def"></i>加油站</div>';return html+'<div id="mstat"></div>'}
+function windColor(spd){if(spd<2)return '#7dffe8';if(spd<5)return '#f6d365';return '#f6ad55'}
+function windStroke(spd){if(spd<2)return 'rgba(14,116,144,0.82)';if(spd<5)return 'rgba(180,120,18,0.86)';return 'rgba(180,83,9,0.9)'}
+var WIND_REACH_M=3200;
+function hexRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function depthRgb(spec,v){var stops=spec.depth,i,t,a,b;if(v==null||!(v>0))return hexRgb(stops[0][1]);if(v>=stops[stops.length-1][0])return hexRgb(stops[stops.length-1][1]);for(i=1;i<stops.length;i++){if(v<=stops[i][0]){t=(v-stops[i-1][0])/(stops[i][0]-stops[i-1][0]||1);a=hexRgb(stops[i-1][1]);b=hexRgb(stops[i][1]);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}}return hexRgb(stops[stops.length-1][1])}
+function depthHex(spec,v){var c=depthRgb(spec,v);return 'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')'}
+function contourSegs(idx,v0,v1,v2,v3,lv,x,y,step){function cut(a,b){var d=b-a;return Math.abs(d)<1e-6?0.5:(lv-a)/d}var top=[(x+cut(v0,v1))*step,(y)*step],right=[(x+1)*step,(y+cut(v1,v2))*step],bot=[(x+cut(v3,v2))*step,(y+1)*step],left=[x*step,(y+cut(v0,v3))*step],mid=(v0+v1+v2+v3)/4,seg=[];function add(a,b){seg.push(a[0],a[1],b[0],b[1])}if(idx===1||idx===14)add(left,top);else if(idx===2||idx===13)add(top,right);else if(idx===3||idx===12)add(left,right);else if(idx===4||idx===11)add(right,bot);else if(idx===6||idx===9)add(top,bot);else if(idx===7||idx===8)add(left,bot);else if(idx===5){if(mid>=lv){add(left,bot);add(top,right)}else{add(left,top);add(right,bot)}}else if(idx===10){if(mid>=lv){add(left,top);add(right,bot)}else{add(left,bot);add(top,right)}}return seg}
+function drawContours(ctx,conc,sw,sh,step,levels){var x,y,i,v0,v1,v2,v3,idx,pts,p,li,lv;ctx.lineWidth=1.6;ctx.strokeStyle='rgba(12,28,36,0.82)';ctx.lineJoin='round';for(li=0;li<levels.length;li++){lv=levels[li];ctx.beginPath();for(y=0;y<sh-1;y++){for(x=0;x<sw-1;x++){i=y*sw+x;v0=conc[i];v1=conc[i+1];v2=conc[i+sw+1];v3=conc[i+sw];if(v0<0||v1<0||v2<0||v3<0)continue;idx=(v0>=lv?1:0)|(v1>=lv?2:0)|(v2>=lv?4:0)|(v3>=lv?8:0);if(!idx||idx===15)continue;pts=contourSegs(idx,v0,v1,v2,v3,lv,x,y,step);for(p=0;p<pts.length;p+=4){ctx.moveTo(pts[p],pts[p+1]);ctx.lineTo(pts[p+2],pts[p+3])}}}ctx.stroke()}}
+function clipHalf(ax,ay,bx,by,px,py,qx,qy){var nx=qx-px,ny=qy-py,c=(qx*qx+qy*qy-px*px-py*py)/2,da=ax*nx+ay*ny-c,db=bx*nx+by*ny-c,t,ix,iy;if(da<=0&&db<=0)return [ax,ay,bx,by];if(da>0&&db>0)return null;t=da/(da-db);ix=ax+(bx-ax)*t;iy=ay+(by-ay)*t;return da>0?[ix,iy,bx,by]:[ax,ay,ix,iy]}
+function drawBounds(ctx,pts,reach){var i,j,k,dx,dy,d,half,mx,my,px,py,seg;ctx.beginPath();ctx.lineWidth=1.2;ctx.strokeStyle='rgba(12,28,36,0.7)';for(i=0;i<pts.length;i++){for(j=i+1;j<pts.length;j++){dx=pts[j].x-pts[i].x;dy=pts[j].y-pts[i].y;d=Math.sqrt(dx*dx+dy*dy);if(d<1||d>=reach*2)continue;half=Math.sqrt(Math.max(0,reach*reach-(d/2)*(d/2)));if(half<1)continue;mx=(pts[i].x+pts[j].x)/2;my=(pts[i].y+pts[j].y)/2;px=-dy/d;py=dx/d;seg=[mx+px*half,my+py*half,mx-px*half,my-py*half];for(k=0;k<pts.length&&seg;k++){if(k===i||k===j)continue;seg=clipHalf(seg[0],seg[1],seg[2],seg[3],pts[i].x,pts[i].y,pts[k].x,pts[k].y)}if(seg&&(seg[0]-seg[2])*(seg[0]-seg[2])+(seg[1]-seg[3])*(seg[1]-seg[3])>4){ctx.moveTo(seg[0],seg[1]);ctx.lineTo(seg[2],seg[3])}}}ctx.stroke()}
+function paintField(canvas,map){var size=map.getSize();if(size.x<2||size.y<2)return;var center=map.getCenter(),p0=map.latLngToContainerPoint(center),p1=map.latLngToContainerPoint(L.latLng(center.lat,center.lng+0.01));var mpp=map.distance(center,L.latLng(center.lat,center.lng+0.01))/Math.max(1,Math.abs(p1.x-p0.x));var reachPx=REACH_M/mpp,step=reachPx>90?2:1;var sw=Math.max(1,Math.ceil(size.x/step)),sh=Math.max(1,Math.ceil(size.y/step)),rad=reachPx/step,rad2=rad*rad;var spec=aqSpec(),hour=+mapHour[mapMode],stations=MAP1217.stations;var conc=new Float32Array(sw*sh),near=new Float32Array(sw*sh),second=new Float32Array(sw*sh),secondVal=new Float32Array(sw*sh),nearId=new Int16Array(sw*sh),secondId=new Int16Array(sw*sh),pts=[],pi;for(pi=0;pi<sw*sh;pi++){conc[pi]=-1;near[pi]=1e9;second[pi]=1e9;secondVal[pi]=-1;nearId[pi]=-1;secondId[pi]=-1}stations.forEach(function(s){var val=hourVal(s[spec.key],hour);if(val==null)return;var pt=map.latLngToContainerPoint([s.lat,s.lon]);pts.push({x:pt.x,y:pt.y});var sid=pts.length-1;var cx=pt.x/step,cy=pt.y/step;if(cx<-rad||cy<-rad||cx>=sw+rad||cy>=sh+rad)return;var x0=Math.max(0,Math.floor(cx-rad)),x1=Math.min(sw-1,Math.ceil(cx+rad)),y0=Math.max(0,Math.floor(cy-rad)),y1=Math.min(sh-1,Math.ceil(cy+rad)),y,x,dx,dy,d2,i;for(y=y0;y<=y1;y++){dy=y-cy;for(x=x0;x<=x1;x++){dx=x-cx;d2=dx*dx+dy*dy;if(d2>rad2)continue;i=y*sw+x;if(d2<near[i]){second[i]=near[i];secondVal[i]=conc[i];secondId[i]=nearId[i];near[i]=d2;conc[i]=val;nearId[i]=sid}else if(d2<second[i]){second[i]=d2;secondVal[i]=val;secondId[i]=sid}}}});var buf=document.createElement('canvas');buf.width=sw;buf.height=sh;var bctx=buf.getContext('2d'),img=bctx.createImageData(sw,sh),data=img.data,n=conc.length,a,o,rgb,levels=[],dist;for(pi=0;pi<n;pi++){if(conc[pi]<0)continue;var v=conc[pi];dist=Math.sqrt(near[pi]);if(blendField&&secondVal[pi]>=0&&nearId[pi]>=0&&secondId[pi]>=0){var d2s=Math.sqrt(second[pi]),ax=pts[nearId[pi]].x,ay=pts[nearId[pi]].y,bx=pts[secondId[pi]].x,by=pts[secondId[pi]].y,sep=Math.sqrt((ax-bx)*(ax-bx)+(ay-by)*(ay-by))/step,gap=d2s-dist,band=Math.max(1.2,sep*0.55),w=gap>=band?0:1-gap/band;w=w*w*(3-2*w);v=v*(1-w*0.5)+secondVal[pi]*w*0.5;conc[pi]=v}var fade=blendField?Math.max(1.1,rad*0.22):1.1;a=dist>rad-fade?Math.max(0,(rad-dist)/fade)*0.72:0.72;rgb=depthRgb(spec,v);o=pi*4;data[o]=rgb[0];data[o+1]=rgb[1];data[o+2]=rgb[2];data[o+3]=Math.round(a*255)}spec.bands.forEach(function(b){if(b[0]<1e8)levels.push(b[0])});bctx.putImageData(img,0,0);var dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(size.x*dpr);canvas.height=Math.round(size.y*dpr);canvas.style.width=size.x+'px';canvas.style.height=size.y+'px';var ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.clearRect(0,0,size.x,size.y);ctx.drawImage(buf,0,0,size.x,size.y);if(!hideLines){drawContours(ctx,conc,sw,sh,step,levels);if(!blendField)drawBounds(ctx,pts,reachPx)}}
+var FieldLayer=L.Layer.extend({
+onAdd:function(map){this._map=map;this._canvas=L.DomUtil.create('canvas','aqfield');this._canvas.style.position='absolute';this._canvas.style.pointerEvents='none';map.getPanes().overlayPane.insertBefore(this._canvas,map.getPanes().overlayPane.firstChild);map.on('moveend zoomend resize',this.redraw,this);this.redraw()},
+onRemove:function(map){map.off('moveend zoomend resize',this.redraw,this);if(this._canvas)L.DomUtil.remove(this._canvas)},
+redraw:function(){var map=this._map,canvas=this._canvas;if(!map||!canvas)return;if(aqShape!=='range'||mapMode!=='aqi'||!window.MAP1217){canvas.style.display='none';return}canvas.style.display='';L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));paintField(canvas,map)}
+});
+function windMeters(map){var c=map.getCenter(),p0=map.latLngToContainerPoint(c),p1=map.latLngToContainerPoint(L.latLng(c.lat,c.lng+0.01));return map.distance(c,L.latLng(c.lat,c.lng+0.01))/Math.max(1,Math.abs(p1.x-p0.x))}
+function collectWind(map){var hour=+mapHour[mapMode],out=[];MAP1217.stations.forEach(function(s){var w=windOf(s,hour);if(w.u==null||w.v==null)return;var pt=map.latLngToContainerPoint([s.lat,s.lon]);out.push({x:pt.x,y:pt.y,u:w.u,v:w.v})});return out}
+function windAtPx(samples,x,y,reach){var u=0,v=0,ws=0,near=1e18,i,dx,dy,d2,w,r2=reach*reach;for(i=0;i<samples.length;i++){dx=x-samples[i].x;dy=y-samples[i].y;d2=dx*dx+dy*dy;if(d2<near)near=d2;if(d2>r2)continue;w=1/Math.max(d2,25);u+=samples[i].u*w;v+=samples[i].v*w;ws+=w}if(!ws||near>r2)return null;return {u:u/ws,v:v/ws,spd:Math.sqrt((u/ws)*(u/ws)+(v/ws)*(v/ws)),near:Math.sqrt(near)}}
+function spawnWind(samples,reach,size){var k,s,ang,r,x,y;if(!samples.length)return null;for(k=0;k<18;k++){s=samples[Math.floor(Math.random()*samples.length)];ang=Math.random()*Math.PI*2;r=Math.sqrt(Math.random())*reach*0.94;x=s.x+Math.cos(ang)*r;y=s.y+Math.sin(ang)*r;if(x<-8||y<-8||x>size.x+8||y>size.y+8)continue;if(windAtPx(samples,x,y,reach))return {x:x,y:y,age:0,life:48+Math.random()*70,trail:[]}}return null}
+var WindLayer=L.Layer.extend({
+onAdd:function(map){this._map=map;this._canvas=L.DomUtil.create('canvas','windfield');this._canvas.style.position='absolute';map.getPanes().overlayPane.appendChild(this._canvas);map.on('moveend zoomend resize',this.redraw,this);this.redraw()},
+onRemove:function(map){this.stop();map.off('moveend zoomend resize',this.redraw,this);if(this._canvas)L.DomUtil.remove(this._canvas)},
+stop:function(){if(this._raf){cancelAnimationFrame(this._raf);this._raf=null}},
+sync:function(){var map=this._map;if(!map)return;this._mpp=windMeters(map);this._reach=WIND_REACH_M/this._mpp;this._samples=collectWind(map);this._size=map.getSize()},
+redraw:function(){var map=this._map,canvas=this._canvas,size,dpr,i,n,p;if(!map||!canvas)return;if(!windOn()||!window.MAP1217){this.stop();canvas.style.display='none';return}canvas.style.display='';size=map.getSize();dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(size.x*dpr);canvas.height=Math.round(size.y*dpr);canvas.style.width=size.x+'px';canvas.style.height=size.y+'px';L.DomUtil.setPosition(canvas,map.containerPointToLayerPoint([0,0]));this.sync();n=Math.max(160,Math.min(1100,Math.round(size.x*size.y/700)));this._parts=[];for(i=0;i<n;i++){p=spawnWind(this._samples,this._reach,size);if(p)this._parts.push(p)}this.start()},
+refresh:function(){if(!windOn()){this.redraw();return}if(!this._parts||!this._parts.length||this._canvas.style.display==='none'){this.redraw();return}this.sync();if(!this._raf)this.start()},
+start:function(){var self=this;this.stop();if(!windOn())return;function tick(){self._raf=null;if(!self._map||!windOn())return;self.step();self._raf=requestAnimationFrame(tick)}this._raf=requestAnimationFrame(tick)},
+step:function(){var canvas=this._canvas,size=this._size,samples=this._samples,reach=this._reach,parts=this._parts,ctx,dpr,i,p,w,spd,step,nx,ny,fade,t;if(!canvas||!size||!parts)return;dpr=Math.min(window.devicePixelRatio||1,2);ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size.x,size.y);ctx.lineCap='round';ctx.lineJoin='round';for(i=0;i<parts.length;i++){p=parts[i];w=windAtPx(samples,p.x,p.y,reach);if(!w||w.spd<0.3||p.age>p.life){var born=spawnWind(samples,reach,size);if(born)parts[i]=born;else{parts.splice(i,1);i--}continue}spd=w.spd;step=Math.max(0.9,Math.min(4.2,spd/Math.max(this._mpp,0.2)*12));nx=p.x+w.u/spd*step;ny=p.y-w.v/spd*step;p.trail.push(p.x,p.y);if(p.trail.length>36)p.trail.splice(0,2);p.x=nx;p.y=ny;p.age++;fade=reach>1?Math.max(0.2,Math.min(1,(reach-w.near)/(reach*0.22))):1;if(p.trail.length>=2){ctx.beginPath();ctx.strokeStyle=windStroke(spd);ctx.globalAlpha=fade;ctx.lineWidth=spd<2?1.4:spd<5?1.8:2.2;ctx.moveTo(p.trail[0],p.trail[1]);for(t=2;t<p.trail.length;t+=2)ctx.lineTo(p.trail[t],p.trail[t+1]);ctx.lineTo(p.x,p.y);ctx.stroke()}}ctx.globalAlpha=1}
+});
+function factoryIcon(){return L.divIcon({className:'fmark',iconSize:[7,7],iconAnchor:[4,4],html:''})}
+function drawFactoryMarkers(){if(!mapFactory)return;mapFactory.clearLayers();if(!showFactory)return;var icon=factoryIcon();FACTORIES.forEach(function(f){var lat=+f.lat,lon=+f.lon;if(!lat||!lon)return;var html='<b>'+esc(f.name)+'</b><br>'+(f.industry?esc(f.industry):'行業未填')+'<br>'+esc((f.county||'')+' '+(f.township||''))+'<br>'+esc(f.address)+'<br>最近測站 '+esc(f.station)+' · '+esc(f.stationName)+' · '+fmtDist(f.dist)+'<br>管制編號 '+esc(f.emsno)+(f.facno?'<br>工廠登記證 '+esc(f.facno):'');L.marker([lat,lon],{icon:icon,keyboard:false,interactive:true}).bindPopup(html).addTo(mapFactory)})}
+function gasIcon(){return L.divIcon({className:'gmark',iconSize:[8,8],iconAnchor:[4,4],html:''})}
+function drawGasMarkers(){if(!mapGas)return;mapGas.clearLayers();if(!showGas)return;var icon=gasIcon();GAS.forEach(function(f){var lat=+f.lat,lon=+f.lon;if(!lat||!lon)return;var html='<b>'+esc(f.name)+'</b><br>'+(f.industry?esc(f.industry):'行業未填')+'<br>'+esc((f.county||'')+' '+(f.township||''))+'<br>'+esc(f.address)+'<br>最近測站 '+esc(f.station)+' · '+esc(f.stationName)+' · '+fmtDist(f.dist)+'<br>管制編號 '+esc(f.emsno);L.marker([lat,lon],{icon:icon,keyboard:false,interactive:true}).bindPopup(html).addTo(mapGas)})}
+function drawMapMarkers(){if(!mapLayer)return;var hour=+mapHour[mapMode],stations=MAP1217.stations,windN=0,spec=aqSpec();mapLayer.clearLayers();stations.forEach(function(s){var w=windOf(s,hour);var html='<b>'+esc(s.id)+'</b> '+esc(s.n)+'<br>'+esc(s.county)+' '+esc(s.site);AQ.forEach(function(a){html+='<br>'+(a.id===aqMetric?'<b>':'')+a.label+' '+fmtAq(a,hourVal(s[a.key],hour))+(a.id===aqMetric?'</b>':'')});if(w.u==null)html+='<br>風 無有效風向'+(w.spd?' · 平均 '+w.spd.toFixed(1)+' m/s':'');else{var to=(Math.atan2(w.u,w.v)*180/Math.PI+360)%360,from=(to+180)%360;html+='<br>風速 '+w.spd.toFixed(1)+' m/s · 蒲福 '+beaufort(w.spd)+' 級<br>來自 '+compass(from)+'，吹向 '+compass(to)}if(mapMode==='wind'){if(w.u==null)L.circleMarker([s.lat,s.lon],{radius:4,color:'#0e1b24',weight:1,fillColor:'#8aa0ab',fillOpacity:.9}).bindPopup(html).addTo(mapLayer);else{windN++;var ang=Math.atan2(w.u,w.v)*180/Math.PI,len=Math.max(18,Math.min(42,14+w.spd*5));var icon=L.divIcon({className:'warrow',iconSize:[len,len],iconAnchor:[len/2,len/2],html:'<div style="width:'+len+'px;height:'+len+'px;transform:rotate('+ang.toFixed(1)+'deg);color:'+windColor(w.spd)+'"><svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 1.2 L17.2 16.2 L12 12.4 L6.8 16.2 Z" fill="currentColor"/></svg></div>'});L.marker([s.lat,s.lon],{icon:icon,zIndexOffset:Math.round((w.spd||0)*20)}).bindPopup(html).addTo(mapLayer)}}else{var aqVal=hourVal(s[spec.key],hour);if(!(aqShape==='range'&&hideDots))L.circleMarker([s.lat,s.lon],{radius:aqShape==='range'?4:7,color:'#0e1b24',weight:1,fillColor:aqVal==null?'#8aa0ab':depthHex(spec,aqVal),fillOpacity:.92}).bindPopup(html).addTo(mapLayer)}});if(mapField)mapField.redraw();if(mapWind)mapWind.refresh();var stat=$('#mstat');if(stat)stat.textContent=mapMode==='wind'?('有風 '+windN+' / '+stations.length+' 站'):(stations.length+' 站');var lab=$('#mlabel');if(lab)lab.textContent=fmtClock(hour)}
+var mapPlay=null,playOn=false;
+function setPlayBtn(){var b=$('#mplay');if(!b)return;b.textContent=playOn?'❚❚':'▶';b.setAttribute('aria-label',playOn?'暫停':'播放')}
+function stopPlay(){playOn=false;if(mapPlay){clearTimeout(mapPlay);mapPlay=null}setPlayBtn()}
+function fmtClock(m){if(m<0)return '全日平均';if(mapSpan<=24)return (m<10?'0':'')+m+':00';var h=Math.floor(m/60),mm=m%60;return (h<10?'0':'')+h+':'+(mm<10?'0':'')+mm}
+function stepFrame(){var h=+mapHour[mapMode],last=mapSpan-1;h=h<0?0:(h>=last?0:h+1);mapHour[mapMode]=h;var slider=$('#mhour');if(slider)slider.value=h;drawMapMarkers()}
+function queuePlay(){if(!playOn)return;mapPlay=setTimeout(function(){mapPlay=null;if(!playOn)return;stepFrame();if(playOn)queuePlay()},Math.max(16,Math.round(1000/mapSpeed)))}
+function togglePlay(){if(playOn){stopPlay();return}playOn=true;stepFrame();queuePlay();setPlayBtn()}
+var mapTone=(function(){try{return localStorage.getItem('air-demo-tone')==='gray'?'gray':'color'}catch(e){return 'color'}})(),mapBases=[],mapGl=null;
+function toneBar(){return '<div class="mapcard tone" role="group" aria-label="底圖模式"><button type="button" class="btn o'+(mapTone==='gray'?' on':'')+'" data-tone="gray">灰白</button><button type="button" class="btn o'+(mapTone==='color'?' on':'')+'" data-tone="color">正常</button></div>'}
+function basemapStyle(){return mapTone==='gray'?'mapbox://styles/mapbox/light-v11':'mapbox://styles/mapbox/streets-v12'}
+function paintMapBg(){var el=$('#map');if(el)el.style.background=mapTone==='gray'?'#e6e6e6':'#d5e6f0'}
+function applyBasemap(){if(!mapObj)return;paintMapBg();var page=location.hash.slice(1)||'stations';if(/box$/.test(page)){if(mapGl&&mapGl.getMapboxMap)mapGl.getMapboxMap().setStyle(basemapStyle());return}mapBases.forEach(function(l){mapObj.removeLayer(l)});mapBases=[];var root='https://services.arcgisonline.com/ArcGIS/rest/services/';var urls=mapTone==='gray'?[root+'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',root+'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}']:[root+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'];urls.forEach(function(u,i){var layer=L.tileLayer(u,{maxZoom:mapTone==='gray'?16:18,attribution:i?'':'&copy; Esri'});layer.addTo(mapObj);mapBases.push(layer)})}
+function mapboxToken(){var t=window.MAPBOX_TOKEN||'';if(!t){try{t=localStorage.getItem('air-demo-mapbox')||''}catch(e){}}return String(t||'').trim()}
+function mountMap(page){stopPlay();var mode=page.indexOf('wind')>=0?'wind':'aqi';mapMode=mode;if(typeof L==='undefined'||!window.MAP1217){var box=$('#map');if(box)box.innerHTML='<p style="padding:24px">地圖資料尚未載入。</p>';return}mapObj=L.map('map',{zoomControl:false}).fitBounds(FITS.tw,{padding:[24,24]});L.control.zoom({position:'topright'}).addTo(mapObj);mapGl=null;mapBases=[];paintMapBg();if(/box$/.test(page)){var token=mapboxToken();if(token&&typeof L.mapboxGL==='function'){try{mapGl=L.mapboxGL({accessToken:token,style:basemapStyle()}).addTo(mapObj);if(mapObj.attributionControl)mapObj.attributionControl.addAttribution('© <a href="https://www.mapbox.com/about/maps/" target="_blank" rel="noopener">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>')}catch(err){toast('Mapbox 底圖沒有起來')}}}else applyBasemap();mapFactory=L.layerGroup().addTo(mapObj);mapGas=L.layerGroup().addTo(mapObj);mapLayer=L.layerGroup().addTo(mapObj);mapField=new FieldLayer().addTo(mapObj);mapWind=new WindLayer().addTo(mapObj);$('#mlegend').innerHTML=legendHtml(mode);$('#mhour').value=mapHour[mode];drawMapMarkers();drawFactoryMarkers();drawGasMarkers();setTimeout(function(){if(mapObj){mapObj.invalidateSize();if(mapField)mapField.redraw()}},80)}
+function closeMap(){stopPlay();if(mapWind)mapWind.stop();if(mapObj){mapObj.remove();mapObj=null;mapLayer=null;mapFactory=null;mapGas=null;mapField=null;mapWind=null;mapGl=null;mapBases=[]}}
+var lastView='',folded=false;try{folded=localStorage.getItem('air-demo-fold')==='1'}catch(e){}
+function applyFold(){var app=$('#app');if(app)app.classList.toggle('fold',folded)}
+function setFold(v){folded=v;try{localStorage.setItem('air-demo-fold',v?'1':'0')}catch(e){}applyFold();if(mapObj)setTimeout(function(){mapObj.invalidateSize()},250)}
+function paintNav(cur){var navLink=function(n){return '<a href="#'+n[0]+'"'+(n[0]===cur?' class="on"':'')+'>'+n[1]+'</a>'};$('#nav').innerHTML='<div class="sidehead"><div class="brand">空品監測系統</div><button type="button" class="fold" data-fold aria-label="收合選單">‹</button></div>'+NAVGRP.map(function(g){var open=!!navOpen[g.id];return '<button type="button" class="navgrp'+(open?' open':'')+'" data-navgrp="'+g.id+'" aria-expanded="'+(open?'true':'false')+'">'+g.name+'</button>'+(open?'<div class="navsub">'+g.items.map(navLink).join('')+'</div>':'')}).join('');applyFold()}
+function render(){closeStationModal();closeCsvModal();closeAiModal();var h=location.hash.slice(1)||'stations';if(h==='aqi-box'){location.hash='aqi';return}if(h==='wind-box'){location.hash='wind';return}if(h==='analysis'&&!jobById(analysisPick)){location.hash='analyses';return}var cur=h==='detail'?'stations':(h==='analysis'?'analyses':h);if(!R[h])h='stations';stopLive();syncAnalyses();if(analysisBusy())startAnalysisTick();
+openNavFor(cur);paintNav(cur);
+closeMap();var mapPage=/^(aqi|wind|aqi-box|wind-box)$/.test(h);$('#pg').classList.toggle('mapmode',mapPage);
+$('#pg').innerHTML=R[h]();if(h==='stations')drawList();if(h==='factories')drawFactories();if(h==='gas')drawGas();if(h==='detail'){draw();startLive()}if(mapPage)mountMap(h);if(h!==lastView){window.scrollTo(0,0);lastView=h}}
+document.addEventListener('click',function(e){var t=e.target,g;
+if(t.closest('[data-fold]')){setFold(true);return}
+if(t.closest('[data-unfold]')){setFold(false);return}
+if(g=t.closest('[data-navgrp]')){var gid=g.getAttribute('data-navgrp');navOpen[gid]=!navOpen[gid];var ph=location.hash.slice(1)||'stations';paintNav(ph==='detail'?'stations':(ph==='analysis'?'analyses':ph));return}
+if(g=t.closest('[data-tone]')){var next=g.getAttribute('data-tone');if(next!==mapTone){mapTone=next;try{localStorage.setItem('air-demo-tone',mapTone)}catch(err){}document.querySelectorAll('[data-tone]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tone')===mapTone)});applyBasemap()}return}
+if(t.closest('[data-play]')){togglePlay();return}
+if(t.closest('[data-mbtoken]')){try{localStorage.removeItem('air-demo-mapbox')}catch(err){}window.MAPBOX_TOKEN='';render();return}
+if(g=t.closest('[data-aq]')){aqMetric=g.getAttribute('data-aq');document.querySelectorAll('[data-aq]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-aq')===aqMetric)});if($('#mlegend'))$('#mlegend').innerHTML=legendHtml('aqi');drawMapMarkers();return}
+if(g=t.closest('[data-wind]')){showWind=!showWind;g.classList.toggle('on',showWind);var wnote=$('#mnote');if(wnote)wnote.textContent=aqiNote();if($('#mlegend'))$('#mlegend').innerHTML=legendHtml('aqi');drawMapMarkers();return}
+if(g=t.closest('[data-factory]')){showFactory=!showFactory;document.querySelectorAll('[data-factory]').forEach(function(b){b.classList.toggle('on',showFactory)});var fnote=$('#mnote');if(fnote)fnote.textContent=mapMode==='wind'?windNote():aqiNote();if($('#mlegend'))$('#mlegend').innerHTML=legendHtml(mapMode);drawFactoryMarkers();return}
+if(g=t.closest('[data-gas]')){showGas=!showGas;document.querySelectorAll('[data-gas]').forEach(function(b){b.classList.toggle('on',showGas)});var gnote=$('#mnote');if(gnote)gnote.textContent=mapMode==='wind'?windNote():aqiNote();if($('#mlegend'))$('#mlegend').innerHTML=legendHtml(mapMode);drawGasMarkers();return}
+if(g=t.closest('[data-dots]')){hideDots=!hideDots;g.classList.toggle('on',hideDots);g.textContent=hideDots?'顯示點位':'隱藏點位';drawMapMarkers();return}
+if(g=t.closest('[data-lines]')){hideLines=!hideLines;g.classList.toggle('on',hideLines);g.textContent=hideLines?'顯示線':'隱藏線';if(mapField)mapField.redraw();return}
+if(g=t.closest('[data-blend]')){blendField=!blendField;g.classList.toggle('on',blendField);var bnote=$('#mnote');if(bnote&&aqShape==='range')bnote.textContent=aqiNote();if(mapField)mapField.redraw();return}
+if(g=t.closest('[data-shape]')){aqShape=g.getAttribute('data-shape');document.querySelectorAll('[data-shape]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-shape')===aqShape)});var dots=document.querySelector('[data-dots]');if(dots)dots.style.display=aqShape==='range'?'':'none';var lines=document.querySelector('[data-lines]');if(lines)lines.style.display=aqShape==='range'?'':'none';var blend=document.querySelector('[data-blend]');if(blend)blend.style.display=aqShape==='range'?'':'none';var note=$('#mnote');if(note)note.textContent=aqiNote();if($('#mlegend'))$('#mlegend').innerHTML=legendHtml('aqi');drawMapMarkers();return}
+if(g=t.closest('[data-fit]')){if(mapObj&&FITS[g.dataset.fit])mapObj.fitBounds(FITS[g.dataset.fit],{padding:[28,28]});return}
+if(g=t.closest('[data-go]')){sel=S[+g.dataset.go];location.hash='detail';return}
+if(g=t.closest('[data-pg]')){pg=+g.dataset.pg;drawList();return}
+if(g=t.closest('[data-fpg]')){if(g.disabled)return;fpg=+g.getAttribute('data-fpg');drawFactories();return}
+if(g=t.closest('[data-gpg]')){if(g.disabled)return;gpg=+g.getAttribute('data-gpg');drawGas();return}
+if(t.id==='editmodal'){closeStationModal();return}
+if(t.id==='csvmodal'){closeCsvModal();return}
+if(t.id==='aimodal'){closeAiModal();return}
+if(t.closest('[data-csv]')){openCsvModal();return}
+if(t.closest('[data-csv-cancel]')){closeCsvModal();return}
+if(t.closest('[data-edit]')){openStationModal();return}
+if(t.closest('[data-cancel]')){closeStationModal();return}
+if(t.closest('[data-tag-add]')){var name=($('#tagname')&&$('#tagname').value||'').replace(/^#/,'').trim(),note=($('#tagnote')&&$('#tagnote').value||'').trim();if(!name){toast('請填 tag 名稱');return}if(TAGS.some(function(tag){return tag.name===name})){toast('這個 tag 已經有了');return}TAGS.push({id:'t'+Date.now(),name:name,note:note||'—',n:0});render();return}
+if(g=t.closest('[data-tag-del]')){var id=g.getAttribute('data-tag-del');TAGS=TAGS.filter(function(tag){return tag.id!==id});Object.keys(ruleNotify).forEach(function(k){ruleNotify[k].forEach(function(arr){for(var i=arr.length-1;i>=0;i--)if(arr[i]===id)arr.splice(i,1)});var kept=ruleNotify[k].filter(function(arr){return arr.length});ruleNotify[k]=kept.length?kept:[[]]});render();return}
+if(g=t.closest('[data-or-add]')){var ln=g.getAttribute('data-or-add');if(!ruleNotify[ln])ruleNotify[ln]=[[]];ruleNotify[ln].push([]);paintLevel(ln);return}
+if(g=t.closest('[data-grp-x]')){var gp=g.getAttribute('data-grp-x').split(':');if(ruleNotify[gp[0]]&&ruleNotify[gp[0]].length>1)ruleNotify[gp[0]].splice(+gp[1],1);paintLevel(gp[0]);return}
+if(g=t.closest('[data-chip-x]')){var p=g.getAttribute('data-chip-x').split(':'),bucket=ruleNotify[p[0]]&&ruleNotify[p[0]][+p[1]];if(bucket)bucket.splice(+p[2],1);if(bucket&&!bucket.length&&ruleNotify[p[0]].length>1)ruleNotify[p[0]].splice(+p[1],1);paintLevel(p[0]);return}
+if(t.closest('[data-add]')){if(lv<5){lv++;if(!ruleNotify[lv])ruleNotify[lv]=(ruleNotify[1]||[[]]).map(function(group){return group.slice()});render()}return}
+if(g=t.closest('[data-line-on]')){var lineUser=lineById(g.getAttribute('data-line-on'));if(lineUser){lineUser.on=lineUser.on?0:1;render()}return}
+if(g=t.closest('[data-ai-start]')){startAnalysis(g.getAttribute('data-ai-start'));return}if(g=t.closest('[data-ai-open]')){openAnalysis(g.getAttribute('data-ai-open'));return}if(g=t.closest('[data-ai-result]')){openAiModal(g.getAttribute('data-ai-result'));return}if(t.closest('[data-ai-close]')){closeAiModal();return}if(g=t.closest('[data-chat-dl]')){toast(g.getAttribute('data-chat-dl')==='csv'?'示意畫面：CSV 下載尚未接上':'示意畫面：報表下載尚未接上');return}if(t.closest('[data-toast]'))toast()});
+document.addEventListener('input',function(e){if(e.target.id==='q'){q=e.target.value;pg=0;drawList()}if(e.target.id==='fq'){fq=e.target.value;fpg=0;drawFactories()}if(e.target.id==='gq'){gq=e.target.value;gpg=0;drawGas()}if(e.target.id==='csv-q'){var k=(e.target.value||'').toLowerCase();document.querySelectorAll('#csv-stations [data-csv-row]').forEach(function(row){row.style.display=!k||row.getAttribute('data-csv-row').indexOf(k)>-1?'':'none'})}if(e.target.id==='mhour'){stopPlay();mapHour[mapMode]=+e.target.value;drawMapMarkers()}});
+document.addEventListener('submit',function(e){if(!e.target)return;if(e.target.id==='editform'){e.preventDefault();saveStationModal();return}if(e.target.id==='csvform'){e.preventDefault();submitCsvModal();return}if(e.target.id!=='mbform')return;e.preventDefault();var v=($('#mbtoken')&&$('#mbtoken').value||'').trim();if(!/^pk\./.test(v)){toast('token 需要 pk. 開頭');return}try{localStorage.setItem('air-demo-mapbox',v)}catch(err){}render()});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;if($('#aimodal'))closeAiModal();else if($('#csvmodal'))closeCsvModal();else if($('#editmodal'))closeStationModal()});
+document.addEventListener('change',function(e){if(e.target.id==='rule-st'){ruleStation=e.target.value;render();return}if(e.target.id==='rule-item'){ruleItem=e.target.value;render();return}if(e.target.id==='fcounty'){fcounty=e.target.value;fpg=0;drawFactories()}if(e.target.id==='gcounty'){gcounty=e.target.value;gpg=0;drawGas()}if(e.target.matches('[data-csv-all-st]')){document.querySelectorAll('#csv-stations [data-csv-row]').forEach(function(row){if(row.style.display==='none')return;var box=row.querySelector('[data-csv-st]');if(box)box.checked=e.target.checked})}if(e.target.matches('[data-csv-all-sensor]')){document.querySelectorAll('#csvform [data-csv-sensor]').forEach(function(box){box.checked=e.target.checked})}});
+document.addEventListener('dragstart',function(e){var el=e.target.closest&&e.target.closest('[data-drag]');if(!el)return;if(e.target.closest('[data-chip-x]')){e.preventDefault();return}dragTag={id:el.getAttribute('data-drag'),lv:el.getAttribute('data-from-lv'),g:el.getAttribute('data-from-g'),i:el.getAttribute('data-from-i')};e.dataTransfer.setData('text/plain',dragTag.id);e.dataTransfer.effectAllowed=dragTag.g==null?'copy':'move'});
+document.addEventListener('dragover',function(e){var zone=e.target.closest('[data-drop]');if(!zone||!dragTag)return;e.preventDefault();zone.classList.add('over')});
+document.addEventListener('dragleave',function(e){var zone=e.target.closest('[data-drop]');if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove('over')});
+document.addEventListener('drop',function(e){var zone=e.target.closest('[data-drop]');if(!zone||!dragTag)return;e.preventDefault();zone.classList.remove('over');var lv=zone.getAttribute('data-drop'),gi=+zone.getAttribute('data-g'),id=dragTag.id,dest=ruleNotify[lv]&&ruleNotify[lv][gi];if(!dest||!tagById(id)){dragTag=null;return}var same=dragTag.g!=null&&String(dragTag.lv)===String(lv)&&String(dragTag.g)===String(gi);if(dest.indexOf(id)>-1&&!same){toast('這組已經有這個 tag');dragTag=null;return}var srcLv=dragTag.lv,srcG=dragTag.g;if(dragTag.g!=null){var sg=ruleNotify[srcLv]&&ruleNotify[srcLv][+srcG];if(sg)sg.splice(+dragTag.i,1)}if(dest.indexOf(id)<0)dest.push(id);if(srcG!=null&&!(String(srcLv)===String(lv)&&+srcG===gi)){var left=ruleNotify[srcLv]&&ruleNotify[srcLv][+srcG];if(left&&!left.length&&ruleNotify[srcLv].length>1)ruleNotify[srcLv].splice(+srcG,1);paintLevel(srcLv)}paintLevel(lv);dragTag=null});
+document.addEventListener('dragend',function(){dragTag=null;document.querySelectorAll('.grp.over').forEach(function(el){el.classList.remove('over')})});
+document.addEventListener('change',function(e){if(e.target.id==='mspeed'){mapSpeed=+e.target.value||1;if(playOn){if(mapPlay){clearTimeout(mapPlay);mapPlay=null}queuePlay()}return}if(/^(sel|rng|c50|c95|c99|cal)$/.test(e.target.id))draw()});
+window.addEventListener('hashchange',render);render();
+})();
+</script>
+</body>
+</html>

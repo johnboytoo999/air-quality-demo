@@ -1,0 +1,11 @@
+build_exe/
+build_mac/
+給別人看/
+__pycache__/
+*.pyc
+preview.py
+pack_runtime.py
+build_exe.py
+build_mac.py
+line_bot_flow.mermaid
+設定/mapbox.js
